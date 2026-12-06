@@ -1,3 +1,33 @@
+/* Font: Gentium Book Plus (placeholder). Change --font below to swap it. */
+@font-face {
+  font-family: "Gentium Book Plus";
+  src: url("fonts/gentium-book-plus-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gentium Book Plus";
+  src: url("fonts/gentium-book-plus-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gentium Book Plus";
+  src: url("fonts/gentium-book-plus-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gentium Book Plus";
+  src: url("fonts/gentium-book-plus-latin-700-italic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   --bg: #e9e0cc;
   --panel: #f1e9d6;
@@ -11,8 +41,9 @@
   --line: #d8cdb4;
   --user-bubble: #3f7d63;
   --error: #b4442f;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  font-size: 14px;
+  --font: "Gentium Book Plus", Georgia, serif;
+  font-family: var(--font);
+  font-size: 15.5px;
   color: var(--text);
 }
 
