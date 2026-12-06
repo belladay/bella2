@@ -1,0 +1,20 @@
+export interface CourseFile {
+  name: string;
+  sizeBytes: number;
+}
+
+export interface AskResult {
+  ok: boolean;
+  answer?: string;
+  error?: string;
+  fromCache?: boolean;
+}
+
+export const IPC = {
+  getCoursesRoot: "bella:get-courses-root",
+  listCourses: "bella:list-courses",
+  listFiles: "bella:list-files",
+  ask: "bella:ask",
+  openCoursesFolder: "bella:open-courses-folder",
+  libraryChanged: "bella:library-changed",
+} as const;

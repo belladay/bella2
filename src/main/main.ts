@@ -1,0 +1,93 @@
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import dotenv from "dotenv";
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
+import { listCourses, listPdfs } from "../engine/course";
+import { getDocumentText } from "../engine/cache";
+import { askAboutDocument } from "../engine/ask";
+import { AskResult, CourseFile, IPC } from "../shared/types";
+
+// The .env file sits in the project folder, next to package.json.
+dotenv.config({ path: path.join(app.getAppPath(), ".env") });
+
+export const coursesRoot = path.resolve(
+  process.env.BELLA_COURSES_DIR || path.join(os.homedir(), "Bella2", "Courses")
+);
+
+function courseDir(course: string): string {
+  const dir = path.resolve(coursesRoot, course);
+  if (path.dirname(dir) !== coursesRoot) throw new Error(`Unknown course "${course}"`);
+  return dir;
+}
+
+let mainWindow: BrowserWindow | null = null;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 780,
+    minWidth: 860,
+    minHeight: 520,
+    title: "Bella 2",
+    backgroundColor: "#f6f4ef",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+  mainWindow.on("closed", () => (mainWindow = null));
+}
+
+function registerIpc() {
+  ipcMain.handle(IPC.getCoursesRoot, () => coursesRoot);
+
+  ipcMain.handle(IPC.listCourses, () => listCourses(coursesRoot));
+
+  ipcMain.handle(IPC.listFiles, async (_e, course: string): Promise<CourseFile[]> => {
+    const dir = courseDir(course);
+    const names = await listPdfs(dir);
+    return Promise.all(
+      names.map(async (name) => ({ name, sizeBytes: (await fs.stat(path.join(dir, name))).size }))
+    );
+  });
+
+  ipcMain.handle(
+    IPC.ask,
+    async (_e, course: string, fileName: string, question: string): Promise<AskResult> => {
+      try {
+        const dir = courseDir(course);
+        const { text, fromCache } = await getDocumentText(dir, fileName);
+        const answer = await askAboutDocument({ documentText: text, fileName, question });
+        return { ok: true, answer, fromCache };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+  );
+
+  ipcMain.handle(IPC.openCoursesFolder, async () => {
+    await fs.mkdir(coursesRoot, { recursive: true });
+    await shell.openPath(coursesRoot);
+  });
+}
+
+app.whenReady().then(async () => {
+  await fs.mkdir(coursesRoot, { recursive: true });
+  registerIpc();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+export function getMainWindow() {
+  return mainWindow;
+}

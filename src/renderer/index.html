@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'" />
+  <title>Bella 2</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">Bella <span>2</span></div>
+      <div class="section-label">Courses</div>
+      <ul id="course-list" class="course-list"></ul>
+      <div class="sidebar-footer">
+        <button id="open-folder" class="ghost">Open courses folder</button>
+        <div id="courses-root" class="root-path"></div>
+      </div>
+    </aside>
+
+    <section class="files">
+      <header class="pane-header">
+        <h2 id="files-title">Files</h2>
+        <span id="files-count" class="muted"></span>
+      </header>
+      <ul id="file-list" class="file-list"></ul>
+      <div id="files-empty" class="empty hidden"></div>
+    </section>
+
+    <main class="chat">
+      <header class="pane-header">
+        <h2 id="chat-title">Pick a file to start</h2>
+      </header>
+      <div id="messages" class="messages">
+        <div class="empty" id="chat-empty">Choose a course on the left, then a PDF. Answers come only from that file.</div>
+      </div>
+      <form id="ask-form" class="ask-form">
+        <textarea id="question" rows="2" placeholder="Ask a question about this file…" disabled></textarea>
+        <button id="send" type="submit" disabled>Ask</button>
+      </form>
+    </main>
+  </div>
+  <script type="module" src="renderer.js"></script>
+</body>
+</html>
