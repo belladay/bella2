@@ -51,4 +51,6 @@ export const IPC = {
   gradesUpdate: "bella:grades-update",
   gradesDelete: "bella:grades-delete",
   gradesTarget: "bella:grades-target",
+  setActiveCourse: "bella:set-active-course",
+  overview: "bella:overview",
 } as const;

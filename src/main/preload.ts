@@ -35,6 +35,8 @@ const IPC = {
   gradesUpdate: "bella:grades-update",
   gradesDelete: "bella:grades-delete",
   gradesTarget: "bella:grades-target",
+  setActiveCourse: "bella:set-active-course",
+  overview: "bella:overview",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -65,6 +67,8 @@ contextBridge.exposeInMainWorld("bella", {
     remove: (course: string, id: string) => ipcRenderer.invoke(IPC.gradesDelete, course, id),
     setTarget: (course: string, target: number | null) => ipcRenderer.invoke(IPC.gradesTarget, course, target),
   },
+  setActiveCourse: (course: string | null) => ipcRenderer.invoke(IPC.setActiveCourse, course),
+  overview: () => ipcRenderer.invoke(IPC.overview),
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),

@@ -11,6 +11,7 @@
     <aside class="sidebar">
       <div class="brand">Bella <span>2</span></div>
       <ul class="nav-list">
+        <li id="nav-overview" class="nav-item">Overview</li>
         <li id="nav-calendar" class="nav-item">Calendar</li>
       </ul>
       <div class="section-label section-row">
@@ -113,6 +114,15 @@
           <button id="send" type="submit" disabled>Ask</button>
         </form>
       </main>
+    </div>
+
+    <!-- Overview: grades, study time and homework for every course -->
+    <div id="overview-view" class="overview-view hidden">
+      <header class="pane-header">
+        <h2>Overview</h2>
+        <span class="muted">Study time counts while a course is open, the window is focused and you're active</span>
+      </header>
+      <div id="overview-grid" class="overview-grid"></div>
     </div>
 
     <!-- Calendar across every course -->

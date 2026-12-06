@@ -79,7 +79,23 @@ interface BellaGradeSummary {
   target?: number;
 }
 
+interface BellaOverviewCourse {
+  course: string;
+  grade: BellaGradeSummary;
+  study: {
+    todaySeconds: number;
+    weekSeconds: number;
+    totalSeconds: number;
+    weekQuestions: number;
+    last7: { date: string; seconds: number }[];
+  };
+  openHomework: number;
+  nextDue: { title: string; dueDate: string; dueTime?: string } | null;
+}
+
 interface BellaApi {
+  setActiveCourse(course: string | null): Promise<void>;
+  overview(): Promise<BellaOverviewCourse[]>;
   grades: {
     load(course: string): Promise<{ grades: { target?: number; assessments: BellaAssessment[] }; summary: BellaGradeSummary }>;
     all(): Promise<Record<string, BellaGradeSummary>>;

@@ -29,7 +29,10 @@ Courses live in `~/Bella2/Courses` (created on first launch). Make one folder pe
 - **Homework:** add things with a due date and optional time, tick them off. Overdue items show in red.
 - **Suggest tasks:** in Homework, Claude reads the syllabus plus your other course PDFs and suggests problem sets, readings, labs and exams. Review, fix dates, then **Add selected**.
 - **Announcements:** post your own notes per course (room changes, exam dates) and pin the important ones.
+- **Grades:** add assessments with weights and marks. Shows your current grade, and with a target set, the average you need on what's left. Click an assessment to edit it or paste in feedback.
 - **Calendar:** every course's homework on a month view, with upcoming items and recent announcements on the side.
+- **Overview:** one card per course with your grade, study time this week (with a 7-day chart), questions asked, and the next thing due.
+- **Study time:** counted in 15-second steps while a course is open, the window is focused, and you've used the keyboard or mouse in the last 2 minutes. Leaving it open overnight doesn't count.
 
 Everything is saved as small JSON files in a hidden `.bella` folder inside each course folder, so it moves with the folder. No database.
 
@@ -46,7 +49,7 @@ npm run ask -- "path/to/course" "your question" --file lecture-02.pdf
 
 ## Test it with a PDF
 
-1. `npm test` runs the automated tests: PDF extraction, the API request shape (with a fake client), the text cache, the folder watcher, homework, chat history, announcements, task suggestions and course/PDF management. None of these need an API key.
+1. `npm test` runs the automated tests: PDF extraction, the API request shape (with a fake client), the text cache, the folder watcher, homework, chat history, announcements, task suggestions, course/PDF management, grades and study time. None of these need an API key.
 2. Real answer check: the sample PDF in `samples/ECE-1000` contains a made-up fact ("the Puffin" has a 7 ns setup time). Run the command line example above. A correct answer mentions 7 ns, and asking something not in the file (like "Who invented the transistor?") should get a "not covered in this file" reply.
 3. In the app: copy `samples/ECE-1000` into `~/Bella2/Courses`, run `npm start`, pick the PDF and ask the same questions.
 
@@ -56,7 +59,8 @@ npm run ask -- "path/to/course" "your question" --file lecture-02.pdf
 - `src/engine/cache.ts` saves extracted text to a hidden `.bella` folder inside each course folder, reused until the PDF changes.
 - `src/engine/ask.ts` sends the whole text plus the question to Claude in one call, with a system prompt that limits answers to the file.
 - `src/engine/suggest.ts` asks Claude for recommended tasks as JSON and checks the result before showing it.
-- `src/engine/homework.ts`, `chats.ts`, `announcements.ts`, `courseInfo.ts` each keep one JSON file per course.
+- `src/engine/homework.ts`, `chats.ts`, `announcements.ts`, `grades.ts`, `study.ts`, `courseInfo.ts` each keep one JSON file per course.
+- `src/main/tracker.ts` counts active study time and saves it every minute and on quit.
 - `src/main/` is the Electron main process (window, IPC, folder watcher). `src/renderer/` is the window UI.
 
 Scanned PDFs with no text layer can't be read yet (no OCR), and very large PDFs can go over the model's context limit since there's no chunking. Suggest tasks sends the syllabus first, then other PDFs until about 400k characters, and tells you which files it skipped.

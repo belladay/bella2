@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from "electron";
 import dotenv from "dotenv";
 import fs from "fs/promises";
 import os from "os";
@@ -21,6 +21,8 @@ import {
 } from "../engine/grades";
 import { suggestTasks, SourceDoc } from "../engine/suggest";
 import { watchCourses } from "./watcher";
+import { StudyTracker } from "./tracker";
+import { addStudy, loadStudy, summarizeStudy } from "../engine/study";
 import { appendChat, clearChat, loadChat } from "../engine/chats";
 import {
   addAnnouncement,
@@ -53,6 +55,19 @@ function courseDir(course: string): string {
 }
 
 let mainWindow: BrowserWindow | null = null;
+
+/** Counts as idle after 2 minutes without keyboard or mouse input. */
+const IDLE_AFTER_SECONDS = 120;
+const tracker = new StudyTracker({
+  now: () => new Date(),
+  isActive: () =>
+    !!mainWindow &&
+    mainWindow.isVisible() &&
+    !mainWindow.isMinimized() &&
+    mainWindow.isFocused() &&
+    powerMonitor.getSystemIdleTime() < IDLE_AFTER_SECONDS,
+  save: (course, date, add) => addStudy(courseDir(course), date, add),
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -95,6 +110,7 @@ function registerIpc() {
         const { text, fromCache } = await getDocumentText(dir, fileName);
         const answer = await askAboutDocument({ documentText: text, fileName, question });
         result = { ok: true, answer, fromCache };
+        tracker.recordQuestion(course);
       } catch (err) {
         result = { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
@@ -200,6 +216,30 @@ function registerIpc() {
   ipcMain.handle(IPC.gradesDelete, (_e, course: string, id: string) => deleteAssessment(courseDir(course), id));
   ipcMain.handle(IPC.gradesTarget, (_e, course: string, target: number | null) => setTarget(courseDir(course), target));
 
+  ipcMain.handle(IPC.setActiveCourse, (_e, course: string | null) => {
+    if (course) courseDir(course); // throws for an unknown course
+    tracker.setCourse(course);
+  });
+
+  ipcMain.handle(IPC.overview, async () => {
+    await tracker.flush(); // include time from the last minute
+    const courses = await listCourses(coursesRoot);
+    return Promise.all(
+      courses.map(async (course) => {
+        const dir = courseDir(course);
+        const [grades, study, homework] = await Promise.all([loadGrades(dir), loadStudy(dir), listHomework(dir)]);
+        const open = homework.filter((h) => !h.done);
+        return {
+          course,
+          grade: summarize(grades),
+          study: summarizeStudy(study),
+          openHomework: open.length,
+          nextDue: open[0] ? { title: open[0].title, dueDate: open[0].dueDate, dueTime: open[0].dueTime } : null,
+        };
+      })
+    );
+  });
+
   ipcMain.handle(IPC.openCoursesFolder, async () => {
     await fs.mkdir(coursesRoot, { recursive: true });
     await shell.openPath(coursesRoot);
@@ -210,12 +250,22 @@ app.whenReady().then(async () => {
   await fs.mkdir(coursesRoot, { recursive: true });
   registerIpc();
   createWindow();
+  tracker.start();
   watchCourses(coursesRoot, (course) => {
     mainWindow?.webContents.send(IPC.libraryChanged, course);
   });
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+// Save any buffered study time before the app exits.
+let quitting = false;
+app.on("before-quit", (e) => {
+  if (quitting) return;
+  quitting = true;
+  e.preventDefault();
+  tracker.stop().finally(() => app.quit());
 });
 
 app.on("window-all-closed", () => {
