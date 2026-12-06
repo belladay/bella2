@@ -1,11 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, powerMonitor, shell } from "electron";
 import dotenv from "dotenv";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
-import { createCourse, importPdfs, listCourses, listPdfs, resolvePdf } from "../engine/course";
+import { createCourse, importPdfs, isImage, listCourses, listMaterials, listPdfs, resolvePdf } from "../engine/course";
+import { saveScreenshot } from "../engine/screenshots";
 import { getDocumentText } from "../engine/cache";
-import { askAboutDocument } from "../engine/ask";
+import { askAboutDocument, askAboutImage, ImageInput } from "../engine/ask";
 import { AskResult, CourseFile, IPC, SuggestResult } from "../shared/types";
 import { getCourseInfo, setSyllabus } from "../engine/courseInfo";
 import {
@@ -56,6 +57,22 @@ function courseDir(course: string): string {
 
 let mainWindow: BrowserWindow | null = null;
 
+/** Claude works best with images no bigger than about 1568px on the long side. */
+const MAX_IMAGE_EDGE = 1568;
+
+/** Loads an image, shrinks it if it's huge, and returns it base64-encoded for the API. */
+export function loadImageForClaude(file: string): ImageInput {
+  let img = nativeImage.createFromPath(file);
+  if (img.isEmpty()) throw new Error(`Couldn't open ${path.basename(file)} as an image`);
+  const { width, height } = img.getSize();
+  const longEdge = Math.max(width, height);
+  if (longEdge > MAX_IMAGE_EDGE) {
+    const scale = MAX_IMAGE_EDGE / longEdge;
+    img = img.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: "best" });
+  }
+  return { data: img.toPNG().toString("base64"), mediaType: "image/png" };
+}
+
 /** Counts as idle after 2 minutes without keyboard or mouse input. */
 const IDLE_AFTER_SECONDS = 120;
 const tracker = new StudyTracker({
@@ -95,9 +112,13 @@ function registerIpc() {
 
   ipcMain.handle(IPC.listFiles, async (_e, course: string): Promise<CourseFile[]> => {
     const dir = courseDir(course);
-    const names = await listPdfs(dir);
+    const names = await listMaterials(dir);
     return Promise.all(
-      names.map(async (name) => ({ name, sizeBytes: (await fs.stat(path.join(dir, name))).size }))
+      names.map(async (name) => ({
+        name,
+        sizeBytes: (await fs.stat(path.join(dir, name))).size,
+        kind: isImage(name) ? ("image" as const) : ("pdf" as const),
+      }))
     );
   });
 
@@ -107,9 +128,15 @@ function registerIpc() {
       const dir = courseDir(course);
       let result: AskResult;
       try {
-        const { text, fromCache } = await getDocumentText(dir, fileName);
-        const answer = await askAboutDocument({ documentText: text, fileName, question });
-        result = { ok: true, answer, fromCache };
+        if (isImage(fileName)) {
+          const image = loadImageForClaude(resolvePdf(dir, fileName));
+          const answer = await askAboutImage({ image, fileName, question });
+          result = { ok: true, answer };
+        } else {
+          const { text, fromCache } = await getDocumentText(dir, fileName);
+          const answer = await askAboutDocument({ documentText: text, fileName, question });
+          result = { ok: true, answer, fromCache };
+        }
         tracker.recordQuestion(course);
       } catch (err) {
         result = { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -238,6 +265,31 @@ function registerIpc() {
         };
       })
     );
+  });
+
+  // Saves a screenshot into the course folder. The window sends the pasted image's bytes;
+  // the "Paste screenshot" button sends nothing and we read the system clipboard here.
+  ipcMain.handle(IPC.pasteScreenshot, async (_e, course: string, png?: Uint8Array) => {
+    const dir = courseDir(course);
+    if (png && png.length > 0) return saveScreenshot(dir, png);
+    // Electron's clipboard API is async and W3C-style: find an item with an image type.
+    for (const item of await clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith("image/"));
+      if (!type) continue;
+      const blob = (await item.getType(type)) as Blob;
+      let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer());
+      if (type !== "image/png") bytes = nativeImage.createFromBuffer(Buffer.from(bytes)).toPNG();
+      return saveScreenshot(dir, bytes);
+    }
+    throw new Error("No image on the clipboard. Take a screenshot with Cmd+Ctrl+Shift+4 (copies it), then paste.");
+  });
+
+  // Small preview of an image file for the chat panel.
+  ipcMain.handle(IPC.imageDataUrl, (_e, course: string, fileName: string) => {
+    const img = nativeImage.createFromPath(resolvePdf(courseDir(course), fileName));
+    if (img.isEmpty()) return null;
+    const { width } = img.getSize();
+    return (width > 900 ? img.resize({ width: 900, quality: "good" }) : img).toDataURL();
   });
 
   ipcMain.handle(IPC.openCoursesFolder, async () => {

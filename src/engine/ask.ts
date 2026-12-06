@@ -9,10 +9,14 @@ export interface MessagesClient {
       model: string;
       max_tokens: number;
       system: string;
-      messages: { role: "user"; content: string }[];
+      messages: { role: "user"; content: string | ContentBlock[] }[];
     }): Promise<{ content: Array<{ type: string; text?: string }> }>;
   };
 }
+
+export type ContentBlock =
+  | { type: "text"; text: string }
+  | { type: "image"; source: { type: "base64"; media_type: string; data: string } };
 
 export interface AskInput {
   documentText: string;
@@ -21,6 +25,19 @@ export interface AskInput {
   client?: MessagesClient;
   model?: string;
 }
+
+export interface ImageInput {
+  /** Base64-encoded image data. */
+  data: string;
+  mediaType: string;
+}
+
+const IMAGE_SYSTEM_PROMPT = [
+  "You are Bella, a study helper for a university student.",
+  "Answer the student's question using ONLY what is visible in the image provided (a screenshot or photo of course material).",
+  "If the image does not show the answer, say that it isn't in this image instead of guessing.",
+  "Be clear and concise.",
+].join(" ");
 
 const SYSTEM_PROMPT = [
   "You are Bella, a study helper for a university student.",
@@ -41,6 +58,41 @@ export function makeClient(): MessagesClient {
   return new Anthropic({ apiKey }) as unknown as MessagesClient;
 }
 
+function replyText(response: { content: Array<{ type: string; text?: string }> }): string {
+  return response.content
+    .filter((b) => b.type === "text" && b.text)
+    .map((b) => b.text)
+    .join("\n")
+    .trim();
+}
+
+export function imageBlock(image: ImageInput): ContentBlock {
+  return { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } };
+}
+
+/** Sends one image plus the question in one call and returns Claude's answer. */
+export async function askAboutImage(input: {
+  image: ImageInput;
+  fileName: string;
+  question: string;
+  client?: MessagesClient;
+  model?: string;
+}): Promise<string> {
+  const client = input.client ?? makeClient();
+  const response = await client.messages.create({
+    model: input.model ?? process.env.BELLA_MODEL ?? DEFAULT_MODEL,
+    max_tokens: 2048,
+    system: IMAGE_SYSTEM_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: [imageBlock(input.image), { type: "text", text: `Image: ${input.fileName}\n\nQuestion: ${input.question}` }],
+      },
+    ],
+  });
+  return replyText(response);
+}
+
 /** Sends the whole document plus the question in one call and returns Claude's answer. */
 export async function askAboutDocument(input: AskInput): Promise<string> {
   if (!input.documentText.trim()) {
@@ -53,9 +105,5 @@ export async function askAboutDocument(input: AskInput): Promise<string> {
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: buildUserMessage(input.fileName, input.documentText, input.question) }],
   });
-  return response.content
-    .filter((b) => b.type === "text" && b.text)
-    .map((b) => b.text)
-    .join("\n")
-    .trim();
+  return replyText(response);
 }

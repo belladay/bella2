@@ -2,6 +2,7 @@
 interface BellaCourseFile {
   name: string;
   sizeBytes: number;
+  kind: "pdf" | "image";
 }
 
 interface BellaAskResult {
@@ -94,6 +95,8 @@ interface BellaOverviewCourse {
 }
 
 interface BellaApi {
+  pasteScreenshot(course: string, png?: Uint8Array): Promise<string>;
+  imageDataUrl(course: string, fileName: string): Promise<string | null>;
   setActiveCourse(course: string | null): Promise<void>;
   overview(): Promise<BellaOverviewCourse[]>;
   grades: {

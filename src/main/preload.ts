@@ -37,6 +37,8 @@ const IPC = {
   gradesTarget: "bella:grades-target",
   setActiveCourse: "bella:set-active-course",
   overview: "bella:overview",
+  pasteScreenshot: "bella:paste-screenshot",
+  imageDataUrl: "bella:image-data-url",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -69,6 +71,8 @@ contextBridge.exposeInMainWorld("bella", {
   },
   setActiveCourse: (course: string | null) => ipcRenderer.invoke(IPC.setActiveCourse, course),
   overview: () => ipcRenderer.invoke(IPC.overview),
+  pasteScreenshot: (course: string, png?: Uint8Array) => ipcRenderer.invoke(IPC.pasteScreenshot, course, png),
+  imageDataUrl: (course: string, fileName: string) => ipcRenderer.invoke(IPC.imageDataUrl, course, fileName),
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),

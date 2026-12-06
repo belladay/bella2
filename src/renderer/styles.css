@@ -365,3 +365,9 @@ button, textarea, input { font: inherit; }
 .ov-bar .d { font-size: 10px; color: var(--muted); }
 .ov-next { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; line-height: 1.4; }
 .ov-next b { color: var(--text); font-weight: 700; }
+
+/* Screenshots */
+.kind-tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: #c9b98f; color: #3b331f; flex-shrink: 0; }
+.image-preview { padding: 12px 20px 0; max-height: 34vh; overflow: auto; border-bottom: 1px solid var(--line); background: var(--bg); }
+.image-preview img { max-width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; margin-bottom: 12px; cursor: zoom-in; }
+.paste-flash { animation: flash 1.6s ease-out; }

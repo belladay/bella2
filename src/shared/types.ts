@@ -1,6 +1,7 @@
 export interface CourseFile {
   name: string;
   sizeBytes: number;
+  kind: "pdf" | "image";
 }
 
 export interface AskResult {
@@ -53,4 +54,6 @@ export const IPC = {
   gradesTarget: "bella:grades-target",
   setActiveCourse: "bella:set-active-course",
   overview: "bella:overview",
+  pasteScreenshot: "bella:paste-screenshot",
+  imageDataUrl: "bella:image-data-url",
 } as const;

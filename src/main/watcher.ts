@@ -1,6 +1,7 @@
 import chokidar, { FSWatcher } from "chokidar";
 import path from "path";
 import { CACHE_DIR_NAME, getDocumentText, removeCachedText } from "../engine/cache";
+import { isMaterial } from "../engine/course";
 
 /**
  * Watches the courses folder. New or changed PDFs are extracted into the cache
@@ -30,6 +31,7 @@ export function watchCourses(coursesRoot: string, onChange: (course: string | nu
     return null;
   };
   const isPdf = (name?: string) => !!name && name.toLowerCase().endsWith(".pdf");
+  const isFile = (name?: string) => !!name && isMaterial(name);
 
   const extract = (course: string, fileName: string) => {
     getDocumentText(path.join(coursesRoot, course), fileName).catch((err) =>
@@ -48,9 +50,9 @@ export function watchCourses(coursesRoot: string, onChange: (course: string | nu
   watcher
     .on("add", (p) => {
       const r = parts(p);
-      if (!r || !isPdf(r[1])) return;
+      if (!r || !isFile(r[1])) return;
       notify(r[0]);
-      extract(r[0], r[1]!);
+      if (isPdf(r[1])) extract(r[0], r[1]!);
     })
     .on("change", (p) => {
       const r = parts(p);
@@ -60,9 +62,9 @@ export function watchCourses(coursesRoot: string, onChange: (course: string | nu
     })
     .on("unlink", (p) => {
       const r = parts(p);
-      if (!r || !isPdf(r[1])) return;
+      if (!r || !isFile(r[1])) return;
       notify(r[0]);
-      removeCachedText(path.join(coursesRoot, r[0]), r[1]!).catch(() => {});
+      if (isPdf(r[1])) removeCachedText(path.join(coursesRoot, r[0]), r[1]!).catch(() => {});
     })
     .on("addDir", (p) => {
       const r = parts(p);

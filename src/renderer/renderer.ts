@@ -154,7 +154,7 @@ function renderCourses() {
 function renderFiles(newNames: Set<string> = new Set()) {
   fileList.innerHTML = "";
   filesTitle.textContent = state.course ?? "Files";
-  filesCount.textContent = state.course ? `${state.files.length} PDF${state.files.length === 1 ? "" : "s"}` : "";
+  filesCount.textContent = state.course ? `${state.files.length} file${state.files.length === 1 ? "" : "s"}` : "";
 
   if (!state.course) {
     filesEmpty.textContent = "Pick a course.";
@@ -162,7 +162,7 @@ function renderFiles(newNames: Set<string> = new Set()) {
     return;
   }
   if (state.files.length === 0) {
-    filesEmpty.textContent = "No PDFs here yet. Drop one into this course's folder and it shows up automatically.";
+    filesEmpty.textContent = "Nothing here yet. Add PDFs, drag them in, or paste a screenshot with Cmd+V.";
     filesEmpty.classList.remove("hidden");
     return;
   }
@@ -175,8 +175,9 @@ function renderFiles(newNames: Set<string> = new Set()) {
     row.appendChild(el("span", "name", f.name));
     const isSyllabus = f.name === state.syllabus;
     if (isSyllabus) row.appendChild(el("span", "syllabus-tag", "Syllabus"));
+    if (f.kind === "image") row.appendChild(el("span", "kind-tag", "Image"));
     const metaRow = el("div", "file-row");
-    metaRow.append(el("span", "meta", formatSize(f.sizeBytes)), fileActions(f.name, isSyllabus));
+    metaRow.append(el("span", "meta", formatSize(f.sizeBytes)), fileActions(f.name, isSyllabus, f.kind));
     li.append(row, metaRow);
     li.title = "Double-click to open the PDF";
     li.addEventListener("dblclick", () => void openPdf(f.name));
@@ -245,7 +246,30 @@ async function selectFile(name: string) {
   }
   if (state.file !== name || state.course !== course) return;
   renderChat();
+  void showImagePreview(course, name);
   questionBox.focus();
+}
+
+const imagePreview = $("image-preview");
+const imagePreviewImg = $<HTMLImageElement>("image-preview-img");
+imagePreviewImg.addEventListener("click", () => {
+  if (state.file) void openPdf(state.file);
+});
+
+async function showImagePreview(course: string, name: string) {
+  const file = state.files.find((f) => f.name === name);
+  if (!file || file.kind !== "image") {
+    imagePreview.classList.add("hidden");
+    imagePreviewImg.removeAttribute("src");
+    return;
+  }
+  const url = await window.bella.imageDataUrl(course, name);
+  if (state.file !== name || state.course !== course) return;
+  if (url) {
+    imagePreviewImg.src = url;
+    imagePreviewImg.title = "Click to open full size";
+    imagePreview.classList.remove("hidden");
+  }
 }
 
 async function clearCurrentChat() {
@@ -261,6 +285,9 @@ async function clearCurrentChat() {
 function renderChat() {
   const key = chatKey();
   chatTitle.textContent = state.file ? `Asking about: ${state.file}` : "Pick a file to start";
+  const isImageFile = state.files.find((f) => f.name === state.file)?.kind === "image";
+  questionBox.placeholder = isImageFile ? "Ask a question about this screenshot…" : "Ask a question about this file…";
+  if (!state.file) imagePreview.classList.add("hidden");
   questionBox.disabled = !state.file || state.busy;
   sendButton.disabled = !state.file || state.busy;
   messages.innerHTML = "";
@@ -437,7 +464,7 @@ function toast(message: string) {
   toastTimer = setTimeout(() => t.remove(), 2800);
 }
 
-function fileActions(fileName: string, isSyllabus: boolean) {
+function fileActions(fileName: string, isSyllabus: boolean, kind: "pdf" | "image" = "pdf") {
   const box = el("div", "file-actions");
   const action = (label: string, title: string, run: (btn: HTMLButtonElement) => void) => {
     const b = el("button", "file-action", label);
@@ -449,8 +476,8 @@ function fileActions(fileName: string, isSyllabus: boolean) {
     b.addEventListener("dblclick", (e) => e.stopPropagation());
     box.appendChild(b);
   };
-  action("Open", "Open in your PDF viewer", () => void openPdf(fileName));
-  action(
+  action("Open", kind === "image" ? "Open in your image viewer" : "Open in your PDF viewer", () => void openPdf(fileName));
+  if (kind === "pdf") action(
     isSyllabus ? "Unmark syllabus" : "Set as syllabus",
     isSyllabus ? "Stop treating this file as the syllabus" : "Use this file as the course syllabus",
     () => void markSyllabus(isSyllabus ? null : fileName)
@@ -537,6 +564,50 @@ filesPane.addEventListener("drop", async (e) => {
 // Stop the window from navigating to a file dropped anywhere else.
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
+
+// ---------- pasting screenshots ----------
+
+/** Saves a screenshot to the current course, then opens it in Files. */
+async function saveScreenshotToCourse(png?: Uint8Array): Promise<string | null> {
+  if (!state.course) return null;
+  const course = state.course;
+  try {
+    const name = await window.bella.pasteScreenshot(course, png);
+    toast(`Saved ${name}`);
+    await loadFiles(true);
+    return name;
+  } catch (err) {
+    toast(cleanError(err));
+    return null;
+  }
+}
+
+$<HTMLButtonElement>("paste-shot").addEventListener("click", async () => {
+  const name = await saveScreenshotToCourse();
+  if (name && state.tab === "files") await selectFile(name);
+});
+
+// Cmd+V anywhere in a course (outside text boxes) saves a clipboard image.
+document.addEventListener("paste", async (e) => {
+  if (state.view !== "course" || !state.course) return;
+  const target = e.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+  const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
+  const blob = item?.getAsFile();
+  if (!blob) return;
+  e.preventDefault();
+  const png = new Uint8Array(await blob.arrayBuffer());
+  const name = await saveScreenshotToCourse(png);
+  if (!name) return;
+  if (state.tab === "grades") onGradesScreenshot(name);
+  else {
+    showTab("files");
+    await selectFile(name);
+  }
+});
+
+/** Hook for the grades import (filled in by the grades section). */
+let onGradesScreenshot: (fileName: string) => void = () => {};
 
 // New course form in the sidebar.
 const newCourseForm = $<HTMLFormElement>("new-course-form");

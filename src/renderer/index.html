@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
   <title>Bella 2</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -47,7 +47,7 @@
         <div id="tab-files" class="tab-panel">
           <div class="files-toolbar">
             <button id="add-pdfs" class="text-btn">+ Add PDFs</button>
-            <span class="muted drop-hint">or drag them here</span>
+            <button id="paste-shot" class="text-btn" title="Save the screenshot on your clipboard to this course (or press Cmd+V)">Paste screenshot</button>
           </div>
           <ul id="file-list" class="file-list"></ul>
           <div id="files-empty" class="empty hidden"></div>
@@ -108,6 +108,7 @@
           <h2 id="chat-title">Pick a file to start</h2>
           <button id="clear-chat" class="text-btn hidden" title="Delete this file's saved conversation">Clear chat</button>
         </header>
+        <div id="image-preview" class="image-preview hidden"><img id="image-preview-img" alt="" /></div>
         <div id="messages" class="messages"></div>
         <form id="ask-form" class="ask-form">
           <textarea id="question" rows="2" placeholder="Ask a question about this file…" disabled></textarea>
