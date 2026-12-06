@@ -11,7 +11,7 @@ npm install
 cp .env.example .env
 ```
 
-Open `.env` and paste your Anthropic API key after `ANTHROPIC_API_KEY=`. The `.env` file is in `.gitignore`, so the key never gets committed.
+The first time the app opens it asks for your Anthropic API key and where to keep your courses. The key is saved encrypted in the app's own data folder (change either one later in **Settings** at the bottom of the sidebar). For development you can instead put the key in `.env` after `ANTHROPIC_API_KEY=`; a key saved in Settings takes priority. `.env` is in `.gitignore`, so the key never gets committed.
 
 ## Run the app
 
@@ -19,7 +19,7 @@ Open `.env` and paste your Anthropic API key after `ANTHROPIC_API_KEY=`. The `.e
 npm start
 ```
 
-Courses live in `~/Bella2/Courses` (created on first launch). Make one folder per course and drop PDFs into it. The app watches these folders, so new courses and PDFs show up on their own. Click **Open courses folder** in the sidebar to jump there.
+Courses live in the folder you pick on first launch (default `~/Bella2/Courses`). Make one folder per course and drop PDFs into it. The app watches these folders, so new courses and PDFs show up on their own. Click **Open courses folder** in the sidebar to jump there.
 
 ## What's in the app
 
@@ -39,7 +39,19 @@ Everything is saved as small JSON files in a hidden `.bella` folder inside each 
 
 **Font:** the app uses Rondo if it's installed on your Mac (Font Book), otherwise the bundled Nunito. To change it, edit `--font` near the top of `src/renderer/styles.css`.
 
-To use a different folder, set `BELLA_COURSES_DIR` in `.env`. To use a different model, set `BELLA_MODEL` (default `claude-sonnet-5-5`).
+To use a different folder, pick one in **Settings** (or set `BELLA_COURSES_DIR` in `.env` as the default). To use a different model, set `BELLA_MODEL` (default `claude-sonnet-5-5`).
+
+## Build an installer to share
+
+```bash
+npm install
+npm run dist:mac    # .dmg for Apple Silicon and Intel Macs, in release/
+npm run dist:win    # Windows installer (best built on Windows or in CI)
+```
+
+Send people the `.dmg` (for example from a GitHub Release). They open it, drag Bella 2 to Applications, paste their own API key and pick a courses folder. No account, no repo.
+
+The app isn't code-signed yet, so macOS warns the first time it's opened: right-click the app and choose **Open**, or allow it in System Settings > Privacy & Security. Signing and notarizing needs an Apple Developer account.
 
 ## Command line
 
@@ -68,3 +80,4 @@ npm run ask -- "path/to/course" "your question" --file lecture-02.pdf
 - `src/main/` is the Electron main process (window, IPC, folder watcher). `src/renderer/` is the window UI.
 
 Scanned PDFs with no text layer can't be read yet (no OCR), and very large PDFs can go over the model's context limit since there's no chunking. Suggest tasks sends the syllabus first, then other PDFs until about 400k characters, and tells you which files it skipped.
+# bella2
