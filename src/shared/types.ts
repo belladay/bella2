@@ -45,4 +45,10 @@ export const IPC = {
   importPdfs: "bella:import-pdfs",
   openFile: "bella:open-file",
   trashFile: "bella:trash-file",
+  gradesLoad: "bella:grades-load",
+  gradesAll: "bella:grades-all",
+  gradesAdd: "bella:grades-add",
+  gradesUpdate: "bella:grades-update",
+  gradesDelete: "bella:grades-delete",
+  gradesTarget: "bella:grades-target",
 } as const;

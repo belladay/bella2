@@ -29,6 +29,12 @@ const IPC = {
   importPdfs: "bella:import-pdfs",
   openFile: "bella:open-file",
   trashFile: "bella:trash-file",
+  gradesLoad: "bella:grades-load",
+  gradesAll: "bella:grades-all",
+  gradesAdd: "bella:grades-add",
+  gradesUpdate: "bella:grades-update",
+  gradesDelete: "bella:grades-delete",
+  gradesTarget: "bella:grades-target",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -51,6 +57,14 @@ contextBridge.exposeInMainWorld("bella", {
   trashFile: (course: string, fileName: string) => ipcRenderer.invoke(IPC.trashFile, course, fileName),
   // Dropped files only expose their path through webUtils in a sandboxed window.
   pathForFile: (file: File) => webUtils.getPathForFile(file),
+  grades: {
+    load: (course: string) => ipcRenderer.invoke(IPC.gradesLoad, course),
+    all: () => ipcRenderer.invoke(IPC.gradesAll),
+    add: (course: string, input: unknown) => ipcRenderer.invoke(IPC.gradesAdd, course, input),
+    update: (course: string, id: string, patch: unknown) => ipcRenderer.invoke(IPC.gradesUpdate, course, id, patch),
+    remove: (course: string, id: string) => ipcRenderer.invoke(IPC.gradesDelete, course, id),
+    setTarget: (course: string, target: number | null) => ipcRenderer.invoke(IPC.gradesTarget, course, target),
+  },
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),

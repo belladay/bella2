@@ -39,6 +39,7 @@
         <nav class="tabs" id="course-tabs">
           <button class="tab active" data-tab="files">Files</button>
           <button class="tab" data-tab="homework">Homework <span id="hw-badge" class="badge hidden"></span></button>
+          <button class="tab" data-tab="grades">Grades</button>
           <button class="tab" data-tab="announcements">Announcements</button>
         </nav>
 
@@ -69,6 +70,23 @@
           </div>
           <div id="suggest-panel" class="suggest-panel hidden"></div>
           <div id="hw-list" class="hw-list"></div>
+        </div>
+
+        <div id="tab-grades" class="tab-panel hidden">
+          <div id="grade-summary" class="grade-summary"></div>
+          <form id="grade-form" class="hw-form">
+            <div class="hw-form-row">
+              <input id="g-name" type="text" placeholder="Assessment, e.g. Midterm" maxlength="120" />
+              <button type="submit">Add</button>
+            </div>
+            <div class="hw-form-row grade-nums">
+              <label>Weight <input id="g-weight" type="number" min="0" max="100" step="any" placeholder="%" /></label>
+              <label>Score <input id="g-score" type="number" min="0" step="any" placeholder="opt." /></label>
+              <label>Out of <input id="g-outof" type="number" min="0" step="any" value="100" /></label>
+            </div>
+            <div id="grade-error" class="form-error hidden"></div>
+          </form>
+          <div id="grade-list" class="grade-list"></div>
         </div>
 
         <div id="tab-announcements" class="tab-panel hidden">

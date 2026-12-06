@@ -59,7 +59,39 @@ interface BellaSuggestResult {
   error?: string;
 }
 
+interface BellaAssessment {
+  id: string;
+  name: string;
+  weight: number;
+  score?: number;
+  outOf?: number;
+  feedback?: string;
+  createdAt: string;
+}
+
+interface BellaGradeSummary {
+  current: number | null;
+  earned: number;
+  gradedWeight: number;
+  totalWeight: number;
+  remainingWeight: number;
+  neededForTarget: number | null;
+  target?: number;
+}
+
 interface BellaApi {
+  grades: {
+    load(course: string): Promise<{ grades: { target?: number; assessments: BellaAssessment[] }; summary: BellaGradeSummary }>;
+    all(): Promise<Record<string, BellaGradeSummary>>;
+    add(course: string, input: { name: string; weight: number; score?: number; outOf?: number }): Promise<BellaAssessment>;
+    update(
+      course: string,
+      id: string,
+      patch: { name?: string; weight?: number; score?: number | null; outOf?: number | null; feedback?: string }
+    ): Promise<BellaAssessment>;
+    remove(course: string, id: string): Promise<void>;
+    setTarget(course: string, target: number | null): Promise<void>;
+  };
   createCourse(name: string): Promise<string>;
   pickPdfs(course: string): Promise<string[]>;
   importPdfs(course: string, paths: string[]): Promise<string[]>;

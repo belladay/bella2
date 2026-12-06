@@ -8,6 +8,17 @@ import { getDocumentText } from "../engine/cache";
 import { askAboutDocument } from "../engine/ask";
 import { AskResult, CourseFile, IPC, SuggestResult } from "../shared/types";
 import { getCourseInfo, setSyllabus } from "../engine/courseInfo";
+import {
+  addAssessment,
+  allGradeSummaries,
+  AssessmentPatch,
+  deleteAssessment,
+  loadGrades,
+  NewAssessment,
+  setTarget,
+  summarize,
+  updateAssessment,
+} from "../engine/grades";
 import { suggestTasks, SourceDoc } from "../engine/suggest";
 import { watchCourses } from "./watcher";
 import { appendChat, clearChat, loadChat } from "../engine/chats";
@@ -176,6 +187,18 @@ function registerIpc() {
   ipcMain.handle(IPC.trashFile, async (_e, course: string, fileName: string) => {
     await shell.trashItem(resolvePdf(courseDir(course), fileName));
   });
+
+  ipcMain.handle(IPC.gradesLoad, async (_e, course: string) => {
+    const grades = await loadGrades(courseDir(course));
+    return { grades, summary: summarize(grades) };
+  });
+  ipcMain.handle(IPC.gradesAll, () => allGradeSummaries(coursesRoot));
+  ipcMain.handle(IPC.gradesAdd, (_e, course: string, input: NewAssessment) => addAssessment(courseDir(course), input));
+  ipcMain.handle(IPC.gradesUpdate, (_e, course: string, id: string, patch: AssessmentPatch) =>
+    updateAssessment(courseDir(course), id, patch)
+  );
+  ipcMain.handle(IPC.gradesDelete, (_e, course: string, id: string) => deleteAssessment(courseDir(course), id));
+  ipcMain.handle(IPC.gradesTarget, (_e, course: string, target: number | null) => setTarget(courseDir(course), target));
 
   ipcMain.handle(IPC.openCoursesFolder, async () => {
     await fs.mkdir(coursesRoot, { recursive: true });

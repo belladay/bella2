@@ -8,7 +8,7 @@ interface ChatMessage {
 }
 
 type View = "course" | "calendar";
-type Tab = "files" | "homework" | "announcements";
+type Tab = "files" | "homework" | "grades" | "announcements";
 
 const state = {
   view: "course" as View,
@@ -23,6 +23,8 @@ const state = {
   announcements: [] as BellaAnnouncement[],
   recentAnnouncements: [] as BellaAnnouncement[],
   syllabus: undefined as string | undefined,
+  grades: null as null | { grades: { target?: number; assessments: BellaAssessment[] }; summary: BellaGradeSummary },
+  openAssessment: null as string | null,
   suggesting: false,
   calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   // Conversation per course/file, kept while the app is open.
@@ -116,6 +118,7 @@ function showTab(tab: Tab) {
   $("tab-files").classList.toggle("hidden", tab !== "files");
   $("tab-homework").classList.toggle("hidden", tab !== "homework");
   $("tab-announcements").classList.toggle("hidden", tab !== "announcements");
+  $("tab-grades").classList.toggle("hidden", tab !== "grades");
   if (tab === "homework") hwTitle.focus();
   if (tab === "announcements") $<HTMLInputElement>("ann-title").focus();
 }
@@ -210,11 +213,12 @@ async function selectCourse(course: string, tab: Tab = state.tab) {
   state.course = course;
   state.file = null;
   state.syllabus = undefined;
+  state.openAssessment = null;
   hideSuggestions();
   showView("course");
   showTab(tab);
   renderChat();
-  await Promise.all([loadCourseInfo(), loadHomework(), loadAnnouncements()]);
+  await Promise.all([loadCourseInfo(), loadHomework(), loadAnnouncements(), loadGrades()]);
   await loadFiles();
 }
 
@@ -677,6 +681,229 @@ function renderSuggestions(course: string, result: BellaSuggestResult) {
 }
 
 suggestBtn.addEventListener("click", () => void runSuggestions());
+
+// ---------- grades ----------
+
+const pct = (n: number) => `${(Math.round(n * 10) / 10).toFixed(1)}%`;
+
+async function loadGrades() {
+  if (!state.course) return;
+  const course = state.course;
+  const data = await window.bella.grades.load(course);
+  if (course !== state.course) return;
+  state.grades = data;
+  renderGrades();
+}
+
+function renderGradeSummary() {
+  const box = $("grade-summary");
+  box.innerHTML = "";
+  if (!state.grades || !state.course) return;
+  const { summary: s } = state.grades;
+  const course = state.course;
+
+  const big = el("div", "grade-big");
+  big.append(el("span", "value", s.current === null ? "—" : pct(s.current)), el("span", "label", "current grade"));
+  box.appendChild(big);
+  if (s.totalWeight > 0) {
+    box.appendChild(
+      el(
+        "div",
+        "grade-sub",
+        `${pct(s.gradedWeight)} of the course marked · ${pct(s.earned)} of your final grade banked`
+      )
+    );
+  } else {
+    box.appendChild(el("div", "grade-sub", "Add your assessments and their weights from the course outline."));
+  }
+
+  const targetRow = el("label", "grade-target");
+  targetRow.append(document.createTextNode("Aiming for"));
+  const target = el("input");
+  target.type = "number";
+  target.min = "0";
+  target.max = "100";
+  target.step = "any";
+  target.placeholder = "e.g. 80";
+  target.value = s.target !== undefined ? String(s.target) : "";
+  target.addEventListener("change", async () => {
+    const v = target.value.trim();
+    try {
+      await window.bella.grades.setTarget(course, v === "" ? null : Number(v));
+      await loadGrades();
+    } catch (err) {
+      toast(cleanError(err));
+    }
+  });
+  targetRow.append(target, document.createTextNode("%"));
+  box.appendChild(targetRow);
+
+  if (s.target !== undefined && s.totalWeight > 0) {
+    let msg: string;
+    let cls = "";
+    if (s.remainingWeight === 0) {
+      const final = s.totalWeight > 0 ? (s.earned / s.totalWeight) * 100 : 0;
+      msg = final >= s.target ? `Everything's marked. You made it with ${pct(final)}.` : `Everything's marked. You finished at ${pct(final)}.`;
+      cls = final >= s.target ? "good" : "bad";
+    } else if (s.neededForTarget === null) {
+      msg = "";
+    } else if (s.neededForTarget <= 0) {
+      msg = `You've already locked in ${pct(s.target)}, even with zeros on the rest.`;
+      cls = "good";
+    } else if (s.neededForTarget > 100) {
+      msg = `You'd need ${pct(s.neededForTarget)} on the remaining ${pct(s.remainingWeight)}, so ${pct(s.target)} is out of reach.`;
+      cls = "bad";
+    } else {
+      msg = `You need an average of ${pct(s.neededForTarget)} on the remaining ${pct(s.remainingWeight)} of the course.`;
+    }
+    if (msg) box.appendChild(el("div", `grade-needed ${cls}`, msg));
+  }
+  if (s.totalWeight > 0 && Math.abs(s.totalWeight - 100) > 0.01) {
+    box.appendChild(el("div", "grade-warn", `Weights add up to ${pct(s.totalWeight)}, not 100%.`));
+  }
+}
+
+function assessmentEditor(a: BellaAssessment, course: string) {
+  const ed = el("div", "grade-editor");
+  const field = (label: string, input: HTMLInputElement) => {
+    const l = el("label");
+    l.append(document.createTextNode(label), input);
+    return l;
+  };
+  const num = (value: number | undefined, placeholder = "") => {
+    const i = el("input");
+    i.type = "number";
+    i.min = "0";
+    i.step = "any";
+    i.value = value !== undefined ? String(value) : "";
+    i.placeholder = placeholder;
+    return i;
+  };
+  const name = el("input");
+  name.type = "text";
+  name.value = a.name;
+  const weight = num(a.weight, "%");
+  const score = num(a.score, "not marked");
+  const outOf = num(a.outOf ?? 100);
+  const row = el("div", "row");
+  row.append(field("Weight %", weight), field("Score", score), field("Out of", outOf));
+  const feedback = el("textarea");
+  feedback.placeholder = "Feedback from the instructor or TA, or your own notes";
+  feedback.value = a.feedback ?? "";
+
+  const actions = el("div", "actions");
+  const del = el("button", "text-btn danger", "Delete");
+  del.type = "button";
+  del.addEventListener("click", async () => {
+    if (!del.classList.contains("confirm")) {
+      del.classList.add("confirm");
+      del.textContent = "Confirm delete";
+      return;
+    }
+    await window.bella.grades.remove(course, a.id);
+    state.openAssessment = null;
+    await loadGrades();
+  });
+  const cancel = el("button", "text-btn", "Close");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => {
+    state.openAssessment = null;
+    renderGrades();
+  });
+  const save = el("button", "primary", "Save");
+  save.type = "button";
+  const err = el("div", "form-error hidden");
+  save.addEventListener("click", async () => {
+    try {
+      await window.bella.grades.update(course, a.id, {
+        name: name.value,
+        weight: Number(weight.value),
+        score: score.value.trim() === "" ? null : Number(score.value),
+        outOf: outOf.value.trim() === "" ? null : Number(outOf.value),
+        feedback: feedback.value,
+      });
+      state.openAssessment = null;
+      await loadGrades();
+    } catch (ex) {
+      err.textContent = cleanError(ex);
+      err.classList.remove("hidden");
+    }
+  });
+  actions.append(del, cancel, save);
+  ed.append(field("Name", name), row, feedback, err, actions);
+  ed.addEventListener("click", (e) => e.stopPropagation());
+  return ed;
+}
+
+function renderGrades() {
+  renderGradeSummary();
+  const list = $("grade-list");
+  list.innerHTML = "";
+  if (!state.grades || !state.course) return;
+  const course = state.course;
+  const items = state.grades.grades.assessments;
+  if (items.length === 0) {
+    list.appendChild(el("div", "empty", "No assessments yet. Add them from the course outline, with their weights."));
+    return;
+  }
+  for (const a of items) {
+    const open = state.openAssessment === a.id;
+    const item = el("div", `grade-item${open ? " open" : ""}`);
+    const row = el("div", "grade-row");
+    const name = el("span", "grade-name", a.name);
+    const marked = typeof a.score === "number" && typeof a.outOf === "number";
+    row.append(
+      name,
+      el("span", "grade-weight", `${pct(a.weight)}`),
+      el(
+        "span",
+        `grade-score${marked ? "" : " unmarked"}`,
+        marked ? `${a.score}/${a.outOf} (${pct((a.score! / a.outOf!) * 100)})` : "not marked"
+      )
+    );
+    item.appendChild(row);
+    if (open) item.appendChild(assessmentEditor(a, course));
+    else if (a.feedback) item.appendChild(el("div", "grade-feedback", a.feedback));
+    item.addEventListener("click", () => {
+      if (state.openAssessment === a.id) return;
+      state.openAssessment = a.id;
+      renderGrades();
+    });
+    list.appendChild(item);
+  }
+}
+
+$<HTMLFormElement>("grade-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.course) return;
+  const err = $("grade-error");
+  err.classList.add("hidden");
+  const nameBox = $<HTMLInputElement>("g-name");
+  const weightBox = $<HTMLInputElement>("g-weight");
+  const scoreBox = $<HTMLInputElement>("g-score");
+  const outOfBox = $<HTMLInputElement>("g-outof");
+  const fail = (m: string) => {
+    err.textContent = m;
+    err.classList.remove("hidden");
+  };
+  if (!nameBox.value.trim()) return fail("Give it a name.");
+  if (weightBox.value.trim() === "") return fail("Add its weight (percent of the final grade).");
+  try {
+    await window.bella.grades.add(state.course, {
+      name: nameBox.value,
+      weight: Number(weightBox.value),
+      ...(scoreBox.value.trim() !== "" ? { score: Number(scoreBox.value), outOf: Number(outOfBox.value || 100) } : {}),
+    });
+    nameBox.value = "";
+    weightBox.value = "";
+    scoreBox.value = "";
+    outOfBox.value = "100";
+    await loadGrades();
+    nameBox.focus();
+  } catch (ex) {
+    fail(cleanError(ex));
+  }
+});
 
 // ---------- announcements ----------
 

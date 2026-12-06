@@ -171,7 +171,7 @@ button, textarea, input { font: inherit; }
 }
 .hw-form input:focus { border-color: var(--accent); }
 .hw-form-row { display: flex; gap: 6px; }
-.hw-form-row #hw-title, .hw-form-row input[type=date] { flex: 1; }
+.hw-form-row #hw-title, .hw-form-row #g-name, .hw-form-row input[type=date] { flex: 1; }
 .hw-form-row input[type=time] { width: 110px; }
 .hw-form button {
   background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 0 16px; cursor: pointer; font-weight: 700;
@@ -306,3 +306,40 @@ button, textarea, input { font: inherit; }
   position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: var(--sidebar); color: #fff;
   padding: 8px 16px; border-radius: 8px; font-size: 13.5px; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
 }
+
+/* Grades */
+.tab { font-size: 14px; padding: 6px 8px 8px; }
+.grade-summary { margin: 12px 12px 0; background: #f7f1e3; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.grade-big { display: flex; align-items: baseline; gap: 8px; }
+.grade-big .value { font-size: 30px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+.grade-big .label { color: var(--muted); font-size: 13px; }
+.grade-sub { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+.grade-target { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13.5px; }
+.grade-target input { width: 64px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff8ea; color: var(--text); }
+.grade-needed { margin-top: 6px; font-size: 13.5px; line-height: 1.4; }
+.grade-needed.bad { color: var(--error); }
+.grade-needed.good { color: var(--accent); }
+.grade-warn { margin-top: 6px; font-size: 12.5px; color: #9a6a12; }
+.grade-nums label { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); flex: 1; min-width: 0; }
+.grade-nums input { width: 100%; }
+.grade-list { padding: 6px 8px 16px; }
+.grade-item { border-radius: 8px; padding: 8px 8px; cursor: pointer; }
+.grade-item:hover { background: #e7dec8; }
+.grade-item.open { background: #f7f1e3; border: 1px solid var(--line); cursor: default; }
+.grade-row { display: flex; align-items: baseline; gap: 8px; }
+.grade-name { flex: 1; min-width: 0; word-break: break-word; }
+.grade-weight { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+.grade-score { font-size: 13.5px; font-weight: 700; flex-shrink: 0; }
+.grade-score.unmarked { font-weight: 400; color: var(--muted); font-style: italic; }
+.grade-fb-flag { font-size: 11px; color: var(--accent); margin-left: 6px; }
+.grade-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.grade-editor input, .grade-editor textarea {
+  border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff8ea; color: var(--text); font: inherit; min-width: 0;
+}
+.grade-editor textarea { min-height: 70px; resize: vertical; }
+.grade-editor .row { display: flex; gap: 6px; }
+.grade-editor .row label { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); flex: 1; min-width: 0; }
+.grade-editor .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.grade-editor .actions .danger { margin-right: auto; color: var(--error); }
+.grade-editor .primary { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-weight: 700; }
+.grade-feedback { margin-top: 4px; font-size: 13px; color: var(--muted); white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
