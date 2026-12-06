@@ -28,3 +28,48 @@ export function resolvePdf(courseDir: string, fileName: string): string {
   }
   return full;
 }
+
+/** Creates a new course folder. Names can't contain slashes or start with a dot. */
+export async function createCourse(coursesRoot: string, rawName: string): Promise<string> {
+  const name = rawName.trim().replace(/\s+/g, " ");
+  if (!name) throw new Error("Give the course a name");
+  if (/[\\/:*?"<>|]/.test(name) || name.startsWith(".")) {
+    throw new Error('Course names can\'t start with "." or contain / \\ : * ? " < > |');
+  }
+  const dir = path.join(coursesRoot, name);
+  try {
+    await fs.mkdir(dir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`"${name}" already exists`);
+    throw err;
+  }
+  return name;
+}
+
+/** Picks a file name that doesn't clash: notes.pdf, notes (2).pdf, notes (3).pdf, ... */
+async function uniqueName(dir: string, fileName: string): Promise<string> {
+  const ext = path.extname(fileName);
+  const stem = path.basename(fileName, ext);
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? fileName : `${stem} (${n})${ext}`;
+    try {
+      await fs.access(path.join(dir, candidate));
+    } catch {
+      return candidate;
+    }
+  }
+}
+
+/** Copies PDFs into a course folder and returns the names they were saved under. */
+export async function importPdfs(courseDir: string, sourcePaths: string[]): Promise<string[]> {
+  const saved: string[] = [];
+  for (const src of sourcePaths) {
+    if (!src.toLowerCase().endsWith(".pdf")) continue;
+    const stat = await fs.stat(src);
+    if (!stat.isFile()) continue;
+    const name = await uniqueName(courseDir, path.basename(src));
+    await fs.copyFile(src, path.join(courseDir, name));
+    saved.push(name);
+  }
+  return saved;
+}

@@ -40,4 +40,9 @@ export const IPC = {
   courseInfo: "bella:course-info",
   setSyllabus: "bella:set-syllabus",
   suggestTasks: "bella:suggest-tasks",
+  createCourse: "bella:create-course",
+  pickPdfs: "bella:pick-pdfs",
+  importPdfs: "bella:import-pdfs",
+  openFile: "bella:open-file",
+  trashFile: "bella:trash-file",
 } as const;

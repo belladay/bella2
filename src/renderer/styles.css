@@ -277,3 +277,32 @@ button, textarea, input { font: inherit; }
 .suggest-body input[type=date].missing { border-color: var(--error); }
 .suggest-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .suggest-actions .primary { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-weight: 700; }
+
+/* Course material management */
+.section-row { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
+.add-course {
+  background: none; border: 1px solid rgba(255, 255, 255, 0.2); color: var(--sidebar-text); border-radius: 5px;
+  width: 22px; height: 20px; line-height: 16px; cursor: pointer; font-size: 15px; padding: 0;
+}
+.add-course:hover { background: rgba(255, 255, 255, 0.08); }
+.new-course { padding: 0 2px 8px; }
+.new-course input {
+  width: 100%; border: 1px solid rgba(143, 209, 176, 0.5); border-radius: 6px; padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.06); color: #fff; outline: none;
+}
+.new-course input::placeholder { color: var(--sidebar-muted); }
+.new-course-error { color: #f1a594; font-size: 12px; padding-top: 4px; line-height: 1.35; }
+.files { position: relative; }
+.files-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 2px; }
+.drop-hint { font-size: 12px; }
+.drop-overlay {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; text-align: center;
+  background: rgba(214, 226, 204, 0.92); border: 2px dashed var(--accent); border-radius: 8px; margin: 6px;
+  color: var(--accent); font-weight: 700; padding: 20px; pointer-events: none;
+}
+.file-actions { display: flex; gap: 10px; flex-shrink: 0; margin-left: auto; }
+.file-action.confirm { color: var(--error); visibility: visible; font-weight: 700; }
+.toast {
+  position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: var(--sidebar); color: #fff;
+  padding: 8px 16px; border-radius: 8px; font-size: 13.5px; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}

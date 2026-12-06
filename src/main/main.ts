@@ -1,9 +1,9 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import dotenv from "dotenv";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
-import { listCourses, listPdfs } from "../engine/course";
+import { createCourse, importPdfs, listCourses, listPdfs, resolvePdf } from "../engine/course";
 import { getDocumentText } from "../engine/cache";
 import { askAboutDocument } from "../engine/ask";
 import { AskResult, CourseFile, IPC, SuggestResult } from "../shared/types";
@@ -149,6 +149,32 @@ function registerIpc() {
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+  });
+
+  ipcMain.handle(IPC.createCourse, (_e, name: string) => createCourse(coursesRoot, name));
+
+  ipcMain.handle(IPC.pickPdfs, async (_e, course: string) => {
+    const dir = courseDir(course);
+    const opts: Electron.OpenDialogOptions = {
+      title: `Add PDFs to ${course}`,
+      properties: ["openFile", "multiSelections"],
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    };
+    const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts);
+    if (picked.canceled) return [];
+    return importPdfs(dir, picked.filePaths);
+  });
+
+  ipcMain.handle(IPC.importPdfs, (_e, course: string, paths: string[]) => importPdfs(courseDir(course), paths));
+
+  ipcMain.handle(IPC.openFile, async (_e, course: string, fileName: string) => {
+    const err = await shell.openPath(resolvePdf(courseDir(course), fileName));
+    if (err) throw new Error(err);
+  });
+
+  // Moves the PDF to the system Trash so it can be recovered.
+  ipcMain.handle(IPC.trashFile, async (_e, course: string, fileName: string) => {
+    await shell.trashItem(resolvePdf(courseDir(course), fileName));
   });
 
   ipcMain.handle(IPC.openCoursesFolder, async () => {

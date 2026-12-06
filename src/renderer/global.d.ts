@@ -60,6 +60,12 @@ interface BellaSuggestResult {
 }
 
 interface BellaApi {
+  createCourse(name: string): Promise<string>;
+  pickPdfs(course: string): Promise<string[]>;
+  importPdfs(course: string, paths: string[]): Promise<string[]>;
+  openFile(course: string, fileName: string): Promise<void>;
+  trashFile(course: string, fileName: string): Promise<void>;
+  pathForFile(file: File): string;
   courseInfo(course: string): Promise<{ syllabus?: string }>;
   setSyllabus(course: string, fileName: string | null): Promise<{ syllabus?: string }>;
   suggestTasks(course: string): Promise<BellaSuggestResult>;

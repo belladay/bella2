@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 // Kept in sync with IPC in src/shared/types.ts. A sandboxed preload can only
 // require "electron", so the channel names are repeated here.
@@ -24,6 +24,11 @@ const IPC = {
   courseInfo: "bella:course-info",
   setSyllabus: "bella:set-syllabus",
   suggestTasks: "bella:suggest-tasks",
+  createCourse: "bella:create-course",
+  pickPdfs: "bella:pick-pdfs",
+  importPdfs: "bella:import-pdfs",
+  openFile: "bella:open-file",
+  trashFile: "bella:trash-file",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -39,6 +44,13 @@ contextBridge.exposeInMainWorld("bella", {
   courseInfo: (course: string) => ipcRenderer.invoke(IPC.courseInfo, course),
   setSyllabus: (course: string, fileName: string | null) => ipcRenderer.invoke(IPC.setSyllabus, course, fileName),
   suggestTasks: (course: string) => ipcRenderer.invoke(IPC.suggestTasks, course),
+  createCourse: (name: string) => ipcRenderer.invoke(IPC.createCourse, name),
+  pickPdfs: (course: string) => ipcRenderer.invoke(IPC.pickPdfs, course),
+  importPdfs: (course: string, paths: string[]) => ipcRenderer.invoke(IPC.importPdfs, course, paths),
+  openFile: (course: string, fileName: string) => ipcRenderer.invoke(IPC.openFile, course, fileName),
+  trashFile: (course: string, fileName: string) => ipcRenderer.invoke(IPC.trashFile, course, fileName),
+  // Dropped files only expose their path through webUtils in a sandboxed window.
+  pathForFile: (file: File) => webUtils.getPathForFile(file),
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),

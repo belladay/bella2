@@ -162,14 +162,11 @@ function renderFiles(newNames: Set<string> = new Set()) {
     row.appendChild(el("span", "name", f.name));
     const isSyllabus = f.name === state.syllabus;
     if (isSyllabus) row.appendChild(el("span", "syllabus-tag", "Syllabus"));
-    const action = el("button", "file-action", isSyllabus ? "Unmark" : "Set as syllabus");
-    action.title = isSyllabus ? "Stop treating this file as the syllabus" : "Use this file as the course syllabus";
-    action.addEventListener("click", (e) => {
-      e.stopPropagation();
-      void markSyllabus(isSyllabus ? null : f.name);
-    });
-    row.appendChild(action);
-    li.append(row, el("span", "meta", formatSize(f.sizeBytes)));
+    const metaRow = el("div", "file-row");
+    metaRow.append(el("span", "meta", formatSize(f.sizeBytes)), fileActions(f.name, isSyllabus));
+    li.append(row, metaRow);
+    li.title = "Double-click to open the PDF";
+    li.addEventListener("dblclick", () => void openPdf(f.name));
     li.addEventListener("click", () => void selectFile(f.name));
     fileList.appendChild(li);
   }
@@ -414,6 +411,147 @@ function showHwError(msg: string) {
   hwError.textContent = msg;
   hwError.classList.remove("hidden");
 }
+
+// ---------- course material ----------
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function toast(message: string) {
+  document.querySelector(".toast")?.remove();
+  const t = el("div", "toast", message);
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 2800);
+}
+
+function fileActions(fileName: string, isSyllabus: boolean) {
+  const box = el("div", "file-actions");
+  const action = (label: string, title: string, run: (btn: HTMLButtonElement) => void) => {
+    const b = el("button", "file-action", label);
+    b.title = title;
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      run(b);
+    });
+    b.addEventListener("dblclick", (e) => e.stopPropagation());
+    box.appendChild(b);
+  };
+  action("Open", "Open in your PDF viewer", () => void openPdf(fileName));
+  action(
+    isSyllabus ? "Unmark syllabus" : "Set as syllabus",
+    isSyllabus ? "Stop treating this file as the syllabus" : "Use this file as the course syllabus",
+    () => void markSyllabus(isSyllabus ? null : fileName)
+  );
+  // Two clicks to trash: the first turns the button into "Confirm".
+  action("Trash", "Move this PDF to the Trash", (b) => {
+    if (b.classList.contains("confirm")) return void trashPdf(fileName);
+    b.classList.add("confirm");
+    b.textContent = "Confirm trash";
+    setTimeout(() => {
+      b.classList.remove("confirm");
+      b.textContent = "Trash";
+    }, 3000);
+  });
+  return box;
+}
+
+async function openPdf(fileName: string) {
+  if (!state.course) return;
+  try {
+    await window.bella.openFile(state.course, fileName);
+  } catch (err) {
+    toast(cleanError(err));
+  }
+}
+
+async function trashPdf(fileName: string) {
+  if (!state.course) return;
+  try {
+    await window.bella.trashFile(state.course, fileName);
+    if (state.syllabus === fileName) await markSyllabus(null);
+    toast(`Moved ${fileName} to the Trash`);
+    await loadFiles();
+  } catch (err) {
+    toast(cleanError(err));
+  }
+}
+
+function reportImported(names: string[]) {
+  if (names.length === 0) return toast("No PDFs were added");
+  toast(names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} PDFs`);
+  void loadFiles(true);
+}
+
+$<HTMLButtonElement>("add-pdfs").addEventListener("click", async () => {
+  if (!state.course) return;
+  try {
+    const names = await window.bella.pickPdfs(state.course);
+    if (names.length) reportImported(names);
+  } catch (err) {
+    toast(cleanError(err));
+  }
+});
+
+// Drag PDFs from Finder onto the files pane.
+const filesPane = $("files-pane");
+const dropOverlay = $("drop-overlay");
+let dragDepth = 0;
+filesPane.addEventListener("dragenter", (e) => {
+  if (!state.course || !e.dataTransfer?.types.includes("Files")) return;
+  dragDepth++;
+  dropOverlay.classList.remove("hidden");
+});
+filesPane.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlay.classList.add("hidden");
+});
+filesPane.addEventListener("dragover", (e) => e.preventDefault());
+filesPane.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  dropOverlay.classList.add("hidden");
+  if (!state.course || !e.dataTransfer) return;
+  const paths = Array.from(e.dataTransfer.files)
+    .map((f) => window.bella.pathForFile(f))
+    .filter((p) => p.toLowerCase().endsWith(".pdf"));
+  if (paths.length === 0) return toast("Only PDFs can be added");
+  try {
+    reportImported(await window.bella.importPdfs(state.course, paths));
+  } catch (err) {
+    toast(cleanError(err));
+  }
+});
+// Stop the window from navigating to a file dropped anywhere else.
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => e.preventDefault());
+
+// New course form in the sidebar.
+const newCourseForm = $<HTMLFormElement>("new-course-form");
+const newCourseName = $<HTMLInputElement>("new-course-name");
+const newCourseError = $("new-course-error");
+function toggleNewCourse(show: boolean) {
+  newCourseForm.classList.toggle("hidden", !show);
+  newCourseError.classList.add("hidden");
+  newCourseName.value = "";
+  if (show) newCourseName.focus();
+}
+$<HTMLButtonElement>("new-course-btn").addEventListener("click", () =>
+  toggleNewCourse(newCourseForm.classList.contains("hidden"))
+);
+newCourseName.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") toggleNewCourse(false);
+});
+newCourseForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const name = await window.bella.createCourse(newCourseName.value);
+    toggleNewCourse(false);
+    await loadCourses();
+    await selectCourse(name, "files");
+  } catch (err) {
+    newCourseError.textContent = cleanError(err);
+    newCourseError.classList.remove("hidden");
+  }
+});
 
 // ---------- syllabus & suggested tasks ----------
 
