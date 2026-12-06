@@ -7,6 +7,7 @@ import { listCourses, listPdfs } from "../engine/course";
 import { getDocumentText } from "../engine/cache";
 import { askAboutDocument } from "../engine/ask";
 import { AskResult, CourseFile, IPC } from "../shared/types";
+import { watchCourses } from "./watcher";
 
 // The .env file sits in the project folder, next to package.json.
 dotenv.config({ path: path.join(app.getAppPath(), ".env") });
@@ -79,6 +80,9 @@ app.whenReady().then(async () => {
   await fs.mkdir(coursesRoot, { recursive: true });
   registerIpc();
   createWindow();
+  watchCourses(coursesRoot, (course) => {
+    mainWindow?.webContents.send(IPC.libraryChanged, course);
+  });
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
