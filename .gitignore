@@ -1,0 +1,8 @@
+# Secrets: the API key lives here and must never be committed
+.env
+
+node_modules/
+dist/
+
+# Cached extracted text (one .bella folder inside each course folder)
+.bella/
