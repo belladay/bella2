@@ -80,4 +80,3 @@ npm run ask -- "path/to/course" "your question" --file lecture-02.pdf
 - `src/main/` is the Electron main process (window, IPC, folder watcher). `src/renderer/` is the window UI.
 
 Scanned PDFs with no text layer can't be read yet (no OCR), and very large PDFs can go over the model's context limit since there's no chunking. Suggest tasks sends the syllabus first, then other PDFs until about 400k characters, and tells you which files it skipped.
-# bella2

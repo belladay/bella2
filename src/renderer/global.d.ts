@@ -101,6 +101,17 @@ interface BellaImportRow {
   matchName?: string;
 }
 
+interface BellaKeyStatus {
+  source: "saved" | "env" | null;
+  hint?: string;
+}
+
+interface BellaSettingsStatus {
+  key: BellaKeyStatus;
+  coursesRoot: string;
+  setupDone: boolean;
+}
+
 interface BellaApi {
   readGrades(course: string, fileName: string): Promise<{ ok: boolean; rows?: BellaImportRow[]; error?: string }>;
   pasteScreenshot(course: string, png?: Uint8Array): Promise<string>;
@@ -134,6 +145,13 @@ interface BellaApi {
     add(course: string, input: { title: string; body?: string }): Promise<BellaAnnouncement>;
     setPinned(course: string, id: string, pinned: boolean): Promise<void>;
     remove(course: string, id: string): Promise<void>;
+  };
+  settings: {
+    status(): Promise<BellaSettingsStatus>;
+    saveKey(key: string | null): Promise<BellaKeyStatus>;
+    /** Opens a folder picker; returns the new courses folder, or null if cancelled. */
+    chooseCoursesDir(): Promise<string | null>;
+    finishSetup(): Promise<void>;
   };
   chat: {
     load(course: string, fileName: string): Promise<BellaSavedMessage[]>;

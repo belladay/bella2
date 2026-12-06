@@ -1,7 +1,6 @@
-import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import { CACHE_DIR_NAME } from "./cache";
+import { dataPath, readJson, writeJson } from "./store";
 import { listCourses } from "./course";
 
 /**
@@ -31,7 +30,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function homeworkPath(courseDir: string): string {
-  return path.join(courseDir, CACHE_DIR_NAME, "homework.json");
+  return dataPath(courseDir, "homework.json");
 }
 
 function validate(item: Partial<HomeworkItem>) {
@@ -46,21 +45,12 @@ function sortKey(h: HomeworkItem): string {
 }
 
 export async function listHomework(courseDir: string): Promise<HomeworkItem[]> {
-  try {
-    const items = JSON.parse(await fs.readFile(homeworkPath(courseDir), "utf8")) as HomeworkItem[];
-    return items.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-  } catch {
-    return [];
-  }
+  const items = await readJson<HomeworkItem[]>(homeworkPath(courseDir), []);
+  return items.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 }
 
 async function save(courseDir: string, items: HomeworkItem[]) {
-  const file = homeworkPath(courseDir);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  // Write to a temp file first so a crash mid-write can't corrupt the list.
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(items, null, 2));
-  await fs.rename(tmp, file);
+  await writeJson(homeworkPath(courseDir), items);
 }
 
 export async function addHomework(courseDir: string, input: NewHomework): Promise<HomeworkItem> {

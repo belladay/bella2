@@ -1,6 +1,4 @@
-import fs from "fs/promises";
-import path from "path";
-import { CACHE_DIR_NAME } from "./cache";
+import { dataPath, readJson, writeJson } from "./store";
 
 /**
  * Study time per course, saved at <course>/.bella/study.json as one entry per day:
@@ -25,7 +23,7 @@ export interface StudySummary {
 }
 
 function studyPath(courseDir: string): string {
-  return path.join(courseDir, CACHE_DIR_NAME, "study.json");
+  return dataPath(courseDir, "study.json");
 }
 
 export function isoDate(d: Date): string {
@@ -33,12 +31,8 @@ export function isoDate(d: Date): string {
 }
 
 export async function loadStudy(courseDir: string): Promise<StudyLog> {
-  try {
-    const data = JSON.parse(await fs.readFile(studyPath(courseDir), "utf8")) as StudyLog;
-    return { days: data.days ?? {} };
-  } catch {
-    return { days: {} };
-  }
+  const data = await readJson<Partial<StudyLog>>(studyPath(courseDir), {});
+  return { days: data.days ?? {} };
 }
 
 export async function addStudy(courseDir: string, date: string, add: Partial<StudyDay>): Promise<void> {
@@ -47,11 +41,7 @@ export async function addStudy(courseDir: string, date: string, add: Partial<Stu
   day.seconds += Math.max(0, Math.round(add.seconds ?? 0));
   day.questions += Math.max(0, Math.round(add.questions ?? 0));
   log.days[date] = day;
-  const file = studyPath(courseDir);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(log, null, 2));
-  await fs.rename(tmp, file);
+  await writeJson(studyPath(courseDir), log);
 }
 
 export function summarizeStudy(log: StudyLog, today: Date = new Date()): StudySummary {

@@ -6,3 +6,6 @@ dist/
 
 # Cached extracted text (one .bella folder inside each course folder)
 .bella/
+
+# Built installers (npm run dist)
+release/

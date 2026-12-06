@@ -40,6 +40,10 @@ const IPC = {
   pasteScreenshot: "bella:paste-screenshot",
   imageDataUrl: "bella:image-data-url",
   readGrades: "bella:read-grades",
+  settingsStatus: "bella:settings-status",
+  saveKey: "bella:save-key",
+  chooseCoursesDir: "bella:choose-courses-dir",
+  finishSetup: "bella:finish-setup",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -75,6 +79,12 @@ contextBridge.exposeInMainWorld("bella", {
   pasteScreenshot: (course: string, png?: Uint8Array) => ipcRenderer.invoke(IPC.pasteScreenshot, course, png),
   imageDataUrl: (course: string, fileName: string) => ipcRenderer.invoke(IPC.imageDataUrl, course, fileName),
   readGrades: (course: string, fileName: string) => ipcRenderer.invoke(IPC.readGrades, course, fileName),
+  settings: {
+    status: () => ipcRenderer.invoke(IPC.settingsStatus),
+    saveKey: (key: string | null) => ipcRenderer.invoke(IPC.saveKey, key),
+    chooseCoursesDir: () => ipcRenderer.invoke(IPC.chooseCoursesDir),
+    finishSetup: () => ipcRenderer.invoke(IPC.finishSetup),
+  },
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),

@@ -53,7 +53,7 @@ export function buildUserMessage(fileName: string, documentText: string, questio
 export function makeClient(): MessagesClient {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY is not set. Put it in a .env file in the project folder.");
+    throw new Error("No Anthropic API key yet. Add yours in Settings (bottom of the sidebar).");
   }
   return new Anthropic({ apiKey }) as unknown as MessagesClient;
 }

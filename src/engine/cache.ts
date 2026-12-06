@@ -1,7 +1,7 @@
 import fs from "fs/promises";
-import path from "path";
 import { extractPdfText } from "./pdf";
-import { resolvePdf } from "./course";
+import { resolveMaterial } from "./course";
+import { DATA_DIR_NAME, dataPath, readJson, writeJson } from "./store";
 
 /**
  * Extracted text is saved in a hidden .bella folder inside each course folder,
@@ -14,10 +14,11 @@ interface CacheEntry {
   text: string;
 }
 
-export const CACHE_DIR_NAME = ".bella";
+/** Kept for older imports; same as DATA_DIR_NAME in store.ts. */
+export const CACHE_DIR_NAME = DATA_DIR_NAME;
 
 function cachePath(courseDir: string, fileName: string): string {
-  return path.join(courseDir, CACHE_DIR_NAME, `${fileName}.json`);
+  return dataPath(courseDir, `${fileName}.json`);
 }
 
 export interface DocumentText {
@@ -26,23 +27,19 @@ export interface DocumentText {
 }
 
 export async function getDocumentText(courseDir: string, fileName: string): Promise<DocumentText> {
-  const pdfPath = resolvePdf(courseDir, fileName);
+  const pdfPath = resolveMaterial(courseDir, fileName);
   const stat = await fs.stat(pdfPath);
   const file = cachePath(courseDir, fileName);
 
-  try {
-    const entry = JSON.parse(await fs.readFile(file, "utf8")) as CacheEntry;
-    if (entry.size === stat.size && entry.mtimeMs === stat.mtimeMs) {
-      return { text: entry.text, fromCache: true };
-    }
-  } catch {
-    // No cache yet, or unreadable: extract below.
+  const cached = await readJson<CacheEntry | null>(file, null);
+  if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) {
+    return { text: cached.text, fromCache: true };
   }
 
   const text = await extractPdfText(pdfPath);
   const entry: CacheEntry = { size: stat.size, mtimeMs: stat.mtimeMs, text };
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, JSON.stringify(entry));
+  // Extracted text can be big, so it's saved without indentation.
+  await writeJson(file, entry, { pretty: false });
   return { text, fromCache: false };
 }
 

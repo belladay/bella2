@@ -19,11 +19,12 @@
         <button id="new-course-btn" class="add-course" title="New course">+</button>
       </div>
       <form id="new-course-form" class="new-course hidden">
-        <input id="new-course-name" type="text" placeholder="Course name, e.g. ECE 8400" maxlength="120" />
+        <input id="new-course-name" type="text" placeholder="e.g. ECE 8400" maxlength="120" />
         <div id="new-course-error" class="new-course-error hidden"></div>
       </form>
       <ul id="course-list" class="course-list"></ul>
       <div class="sidebar-footer">
+        <button id="open-settings" class="ghost">Settings</button>
         <button id="open-folder" class="ghost">Open courses folder</button>
         <div id="courses-root" class="root-path"></div>
       </div>
@@ -77,7 +78,7 @@
           <div id="grade-summary" class="grade-summary"></div>
           <div class="suggest-bar">
             <button id="read-grades-btn" class="text-btn suggest-btn">✦ Read grades from screenshot</button>
-            <span class="suggest-hint">Copy a screenshot of your grades page, then click here or press Cmd+V</span>
+            <span class="tip" data-tip="Copy a screenshot of your grades page, then click the button or press Cmd+V.">?</span>
           </div>
           <div id="grade-import" class="suggest-panel hidden"></div>
           <form id="grade-form" class="hw-form">
@@ -131,6 +132,36 @@
       <div id="overview-grid" class="overview-grid"></div>
     </div>
 
+    <!-- Settings -->
+    <div id="settings-view" class="settings-view hidden">
+      <header class="pane-header"><h2>Settings</h2></header>
+      <div class="settings-body">
+        <section class="settings-card">
+          <div class="settings-label">
+            Anthropic API key
+            <span class="tip" data-tip="Bella uses your own key to ask Claude about your course files. It's saved on this computer (encrypted where your system supports it) and only ever sent to Anthropic.">?</span>
+          </div>
+          <div id="key-status" class="key-status"></div>
+          <form id="key-form" class="key-form">
+            <input id="key-input" type="password" placeholder="Paste your key, e.g. sk-ant-…" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="primary">Save</button>
+          </form>
+          <div id="key-error" class="form-error hidden"></div>
+          <button id="key-remove" class="text-btn danger hidden">Remove saved key</button>
+        </section>
+        <section class="settings-card">
+          <div class="settings-label">
+            Courses folder
+            <span class="tip" data-tip="Each course is a folder in here. Your homework, grades and chats are saved inside each course folder, so they move with it.">?</span>
+          </div>
+          <div class="folder-row">
+            <span id="settings-folder" class="folder-path"></span>
+            <button id="settings-folder-btn" class="text-btn">Change…</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- Calendar across every course -->
     <div id="calendar-view" class="calendar-view hidden">
       <section class="cal-main">
@@ -152,11 +183,48 @@
           <header class="pane-header"><h2>Announcements</h2></header>
           <div id="cal-ann-list" class="ann-list compact"></div>
         </div>
-        <header class="pane-header"><h2>Upcoming</h2></header>
+        <header class="pane-header cal-side-header">
+          <h2 id="cal-side-title">Upcoming</h2>
+          <button id="cal-day-close" class="icon-btn hidden" title="Back to upcoming">×</button>
+        </header>
         <div id="upcoming-list" class="upcoming-list"></div>
       </aside>
     </div>
   </div>
+  <!-- First launch: API key and courses folder -->
+  <div id="setup" class="setup hidden">
+    <div class="setup-card">
+      <div class="brand setup-brand">Bella <span>2</span></div>
+      <p class="setup-intro">Two quick things and you're in.</p>
+
+      <div class="setup-step">
+        <div class="settings-label">
+          1. Your Anthropic API key
+          <span class="tip" data-tip="Bella uses your own key to ask Claude about your course files. It's saved on this computer (encrypted where your system supports it) and only ever sent to Anthropic. No account needed.">?</span>
+        </div>
+        <div id="setup-key-status" class="key-status"></div>
+        <form id="setup-key-form" class="key-form">
+          <input id="setup-key-input" type="password" placeholder="Paste your key, e.g. sk-ant-…" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="primary">Save</button>
+        </form>
+        <div id="setup-key-error" class="form-error hidden"></div>
+      </div>
+
+      <div class="setup-step">
+        <div class="settings-label">
+          2. Where to keep your courses
+          <span class="tip" data-tip="Each course becomes a folder in here. You can change this later in Settings.">?</span>
+        </div>
+        <div class="folder-row">
+          <span id="setup-folder" class="folder-path"></span>
+          <button id="setup-folder-btn" class="text-btn">Choose…</button>
+        </div>
+      </div>
+
+      <button id="setup-done" class="primary setup-done" disabled>Get started</button>
+    </div>
+  </div>
+
   <script type="module" src="renderer.js"></script>
 </body>
 </html>

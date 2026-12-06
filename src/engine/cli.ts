@@ -1,6 +1,6 @@
 import "dotenv/config";
 import path from "path";
-import { listPdfs, resolvePdf } from "./course";
+import { listPdfs, resolveMaterial } from "./course";
 import { getDocumentText } from "./cache";
 import { askAboutDocument } from "./ask";
 
@@ -30,7 +30,7 @@ async function main() {
     fileName = pdfs[0];
   }
 
-  const pdfPath = resolvePdf(courseDir, fileName);
+  const pdfPath = resolveMaterial(courseDir, fileName);
   console.log(`Reading ${path.basename(pdfPath)}...`);
   const { text, fromCache } = await getDocumentText(courseDir, fileName);
   console.log(`${fromCache ? "Loaded cached text" : "Extracted"} (${text.length} characters). Asking Claude...\n`);

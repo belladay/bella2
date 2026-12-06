@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
-import { CACHE_DIR_NAME } from "./cache";
+import { dataPath, readJson, writeJson } from "./store";
 
 /**
  * Chat history is saved per PDF at <course>/.bella/chats/<file>.json,
@@ -13,15 +13,11 @@ export interface SavedMessage {
 }
 
 function chatPath(courseDir: string, fileName: string): string {
-  return path.join(courseDir, CACHE_DIR_NAME, "chats", `${path.basename(fileName)}.json`);
+  return dataPath(courseDir, "chats", `${path.basename(fileName)}.json`);
 }
 
 export async function loadChat(courseDir: string, fileName: string): Promise<SavedMessage[]> {
-  try {
-    return JSON.parse(await fs.readFile(chatPath(courseDir, fileName), "utf8")) as SavedMessage[];
-  } catch {
-    return [];
-  }
+  return readJson<SavedMessage[]>(chatPath(courseDir, fileName), []);
 }
 
 export async function appendChat(
@@ -32,11 +28,7 @@ export async function appendChat(
   const history = await loadChat(courseDir, fileName);
   const at = new Date().toISOString();
   history.push(...messages.map((m) => ({ ...m, at })));
-  const file = chatPath(courseDir, fileName);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(history, null, 2));
-  await fs.rename(tmp, file);
+  await writeJson(chatPath(courseDir, fileName), history);
   return history;
 }
 

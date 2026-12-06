@@ -218,6 +218,11 @@ button, textarea, input { font: inherit; }
 .cal-day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .cal-date { font-size: 12px; color: var(--muted); }
 .cal-day.today .cal-date { color: var(--accent); font-weight: 700; }
+.cal-day { cursor: pointer; }
+.cal-day:hover { background: #e7dec8; }
+.cal-day.selected { background: var(--accent-soft); border-color: var(--accent); }
+.cal-side-header { align-items: center; }
+.cal-side-header .icon-btn { width: 26px; height: 24px; font-size: 16px; flex-shrink: 0; }
 .cal-chip {
   font-size: 11.5px; padding: 1px 5px; border-radius: 4px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
@@ -291,7 +296,7 @@ button, textarea, input { font: inherit; }
   width: 100%; border: 1px solid rgba(143, 209, 176, 0.5); border-radius: 6px; padding: 6px 8px;
   background: rgba(255, 255, 255, 0.06); color: #fff; outline: none;
 }
-.new-course input::placeholder { color: var(--sidebar-muted); }
+.new-course input::placeholder { color: var(--sidebar-muted); font-size: 0.85em; }
 .new-course-error { color: #f1a594; font-size: 12px; padding-top: 4px; line-height: 1.35; }
 .files { position: relative; }
 .files-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 2px; }
@@ -311,16 +316,15 @@ button, textarea, input { font: inherit; }
 /* Grades */
 .tab { font-size: 13.5px; padding: 6px 7px 8px; }
 .grade-summary { margin: 12px 12px 0; background: #f7f1e3; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-.grade-big { display: flex; align-items: baseline; gap: 8px; }
-.grade-big .value { font-size: 30px; font-weight: 700; color: var(--accent); line-height: 1.1; }
-.grade-big .label { color: var(--muted); font-size: 13px; }
-.grade-sub { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
-.grade-target { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13.5px; }
+.grade-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grade-stat .k { display: flex; align-items: center; gap: 5px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+.grade-stat .tip { width: 13px; height: 13px; font-size: 9px; }
+.grade-stat .v { font-size: 22px; font-weight: 700; line-height: 1.25; color: var(--accent); }
+.grade-stat .v.muted { color: var(--muted); font-weight: 400; }
+.grade-stat .v.bad { color: var(--error); }
+.grade-target { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .grade-target input { width: 64px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: #fff8ea; color: var(--text); }
-.grade-needed { margin-top: 6px; font-size: 13.5px; line-height: 1.4; }
-.grade-needed.bad { color: var(--error); }
-.grade-needed.good { color: var(--accent); }
-.grade-warn { margin-top: 6px; font-size: 12.5px; color: #9a6a12; }
+.grade-warn { margin-top: 6px; font-size: 12px; color: #9a6a12; display: flex; align-items: center; gap: 4px; }
 .grade-nums label { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--muted); flex: 1; min-width: 0; }
 .grade-nums input { width: 100%; }
 .grade-list { padding: 6px 8px 16px; }
@@ -384,3 +388,48 @@ button, textarea, input { font: inherit; }
 .suggest-bar .suggest-hint { flex: 1 1 100%; }
 .tab-panel { overflow-x: hidden; }
 .import-nums input { width: 52px; }
+
+/* Hover tips ("?" marks). The floating box is placed by renderer/tips.ts. */
+.tip {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 15px; height: 15px; border-radius: 50%; border: 1px solid currentColor;
+  font-size: 10px; font-weight: 700; font-style: normal; line-height: 1;
+  color: var(--muted); cursor: help; user-select: none; opacity: 0.8;
+}
+.tip:hover { color: var(--accent); opacity: 1; }
+.tip-box {
+  position: fixed; z-index: 50; max-width: 240px; pointer-events: none;
+  background: var(--sidebar); color: var(--sidebar-text);
+  font-size: 12px; line-height: 1.4; padding: 6px 9px; border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+/* Settings */
+.settings-view { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.settings-body { padding: 20px; overflow-y: auto; }
+.settings-card + .settings-card { margin-top: 14px; }
+.settings-card { max-width: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.settings-label { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.key-status { font-size: 13px; color: var(--muted); margin: 6px 0 12px; line-height: 1.4; }
+.key-status.missing { color: var(--error); }
+.key-form { display: flex; gap: 8px; }
+.key-form input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; background: #fff8ea; color: var(--text); outline: none; }
+.key-form input:focus { border-color: var(--accent); }
+.key-form .primary { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 0 16px; cursor: pointer; font-weight: 700; }
+.settings-card .form-error { margin-top: 8px; }
+.settings-card .danger { margin-top: 12px; color: var(--error); }
+.ghost.active { background: rgba(143, 209, 176, 0.18); color: #fff; }
+.folder-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.folder-path { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); word-break: break-all; }
+.folder-row .text-btn { flex-shrink: 0; }
+
+/* First-launch setup */
+.setup { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.setup-card { width: 100%; max-width: 480px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+.setup-brand { color: var(--text); padding: 0 0 4px; }
+.setup-brand span { color: var(--accent); }
+.setup-intro { margin: 0 0 18px; color: var(--muted); }
+.setup-step + .setup-step { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.setup-step .key-status { margin-bottom: 10px; }
+.setup-done { margin-top: 22px; width: 100%; height: 38px; background: var(--accent); color: #fff; border: 0; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.setup-done:disabled { opacity: 0.5; cursor: not-allowed; }

@@ -1,7 +1,6 @@
-import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import { CACHE_DIR_NAME } from "./cache";
+import { dataPath, readJson, writeJson } from "./store";
 import { listCourses } from "./course";
 
 /**
@@ -46,7 +45,7 @@ export interface GradeSummary {
 }
 
 function gradesPath(courseDir: string): string {
-  return path.join(courseDir, CACHE_DIR_NAME, "grades.json");
+  return dataPath(courseDir, "grades.json");
 }
 
 const isMarked = (a: Assessment) => typeof a.score === "number" && typeof a.outOf === "number" && a.outOf > 0;
@@ -74,20 +73,12 @@ export function summarize(grades: CourseGrades): GradeSummary {
 }
 
 export async function loadGrades(courseDir: string): Promise<CourseGrades> {
-  try {
-    const data = JSON.parse(await fs.readFile(gradesPath(courseDir), "utf8")) as CourseGrades;
-    return { ...data, assessments: data.assessments ?? [] };
-  } catch {
-    return { assessments: [] };
-  }
+  const data = await readJson<Partial<CourseGrades>>(gradesPath(courseDir), {});
+  return { ...data, assessments: data.assessments ?? [] };
 }
 
 async function save(courseDir: string, grades: CourseGrades) {
-  const file = gradesPath(courseDir);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(grades, null, 2));
-  await fs.rename(tmp, file);
+  await writeJson(gradesPath(courseDir), grades);
 }
 
 function checkNumbers(a: { weight?: number; score?: number | null; outOf?: number | null }) {

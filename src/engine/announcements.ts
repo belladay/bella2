@@ -1,7 +1,6 @@
-import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import { CACHE_DIR_NAME } from "./cache";
+import { dataPath, readJson, writeJson } from "./store";
 import { listCourses } from "./course";
 
 /** Announcements you post yourself, saved at <course>/.bella/announcements.json. */
@@ -18,7 +17,7 @@ export interface CourseAnnouncement extends Announcement {
 }
 
 function filePath(courseDir: string): string {
-  return path.join(courseDir, CACHE_DIR_NAME, "announcements.json");
+  return dataPath(courseDir, "announcements.json");
 }
 
 /** Pinned first, then newest first. */
@@ -28,20 +27,12 @@ function order(a: Announcement, b: Announcement): number {
 }
 
 export async function listAnnouncements(courseDir: string): Promise<Announcement[]> {
-  try {
-    const items = JSON.parse(await fs.readFile(filePath(courseDir), "utf8")) as Announcement[];
-    return items.sort(order);
-  } catch {
-    return [];
-  }
+  const items = await readJson<Announcement[]>(filePath(courseDir), []);
+  return items.sort(order);
 }
 
 async function save(courseDir: string, items: Announcement[]) {
-  const file = filePath(courseDir);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(items, null, 2));
-  await fs.rename(tmp, file);
+  await writeJson(filePath(courseDir), items);
 }
 
 export async function addAnnouncement(courseDir: string, input: { title: string; body?: string }): Promise<Announcement> {

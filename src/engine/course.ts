@@ -50,7 +50,8 @@ export async function listCourses(coursesRoot: string): Promise<string[]> {
     .sort((a, b) => a.localeCompare(b));
 }
 
-export function resolvePdf(courseDir: string, fileName: string): string {
+/** Full path to a file (PDF or screenshot) in a course folder. Throws for a name that escapes the folder. */
+export function resolveMaterial(courseDir: string, fileName: string): string {
   // Keep lookups inside the course folder.
   const full = path.resolve(courseDir, fileName);
   if (path.dirname(full) !== path.resolve(courseDir)) {

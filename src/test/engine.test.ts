@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import path from "path";
 import { extractPdfText } from "../engine/pdf";
-import { listPdfs, resolvePdf } from "../engine/course";
+import { listPdfs, resolveMaterial } from "../engine/course";
 import { askAboutDocument, MessagesClient } from "../engine/ask";
 
 const SAMPLE_COURSE = path.join(__dirname, "..", "..", "samples", "ECE-1000");
@@ -20,7 +20,7 @@ test("extracts text from every page of the sample PDF", async () => {
 });
 
 test("refuses file names that escape the course folder", () => {
-  assert.throws(() => resolvePdf(SAMPLE_COURSE, "../../package.json"));
+  assert.throws(() => resolveMaterial(SAMPLE_COURSE, "../../package.json"));
 });
 
 test("sends the whole document and the question in one call", async () => {
@@ -54,7 +54,7 @@ test("gives a clear error when the API key is missing", async () => {
   try {
     await assert.rejects(
       askAboutDocument({ documentText: "x", fileName: "a.pdf", question: "q" }),
-      /ANTHROPIC_API_KEY is not set/
+      /No Anthropic API key/
     );
   } finally {
     if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
