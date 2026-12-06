@@ -10,6 +10,14 @@ export interface AskResult {
   fromCache?: boolean;
 }
 
+export interface SuggestResult {
+  ok: boolean;
+  tasks?: { title: string; dueDate: string | null; dueTime?: string; notes?: string }[];
+  usedFiles?: string[];
+  skippedFiles?: string[];
+  error?: string;
+}
+
 export const IPC = {
   getCoursesRoot: "bella:get-courses-root",
   listCourses: "bella:list-courses",
@@ -29,4 +37,7 @@ export const IPC = {
   annAdd: "bella:ann-add",
   annPin: "bella:ann-pin",
   annDelete: "bella:ann-delete",
+  courseInfo: "bella:course-info",
+  setSyllabus: "bella:set-syllabus",
+  suggestTasks: "bella:suggest-tasks",
 } as const;

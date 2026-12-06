@@ -6,7 +6,9 @@ import path from "path";
 import { listCourses, listPdfs } from "../engine/course";
 import { getDocumentText } from "../engine/cache";
 import { askAboutDocument } from "../engine/ask";
-import { AskResult, CourseFile, IPC } from "../shared/types";
+import { AskResult, CourseFile, IPC, SuggestResult } from "../shared/types";
+import { getCourseInfo, setSyllabus } from "../engine/courseInfo";
+import { suggestTasks, SourceDoc } from "../engine/suggest";
 import { watchCourses } from "./watcher";
 import { appendChat, clearChat, loadChat } from "../engine/chats";
 import {
@@ -119,6 +121,35 @@ function registerIpc() {
     setAnnouncementPinned(courseDir(course), id, pinned)
   );
   ipcMain.handle(IPC.annDelete, (_e, course: string, id: string) => deleteAnnouncement(courseDir(course), id));
+
+  ipcMain.handle(IPC.courseInfo, (_e, course: string) => getCourseInfo(courseDir(course)));
+  ipcMain.handle(IPC.setSyllabus, (_e, course: string, fileName: string | null) =>
+    setSyllabus(courseDir(course), fileName)
+  );
+
+  ipcMain.handle(IPC.suggestTasks, async (_e, course: string): Promise<SuggestResult> => {
+    try {
+      const dir = courseDir(course);
+      const [info, pdfs, homework] = await Promise.all([getCourseInfo(dir), listPdfs(dir), listHomework(dir)]);
+      if (pdfs.length === 0) throw new Error("Add some PDFs to this course first.");
+      const docs: SourceDoc[] = [];
+      for (const fileName of pdfs) {
+        const { text } = await getDocumentText(dir, fileName);
+        docs.push({ fileName, text, isSyllabus: fileName === info.syllabus });
+      }
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const result = await suggestTasks({
+        courseName: course,
+        docs,
+        existingTitles: homework.map((h) => h.title),
+        today,
+      });
+      return { ok: true, ...result };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
 
   ipcMain.handle(IPC.openCoursesFolder, async () => {
     await fs.mkdir(coursesRoot, { recursive: true });

@@ -21,6 +21,9 @@ const IPC = {
   annAdd: "bella:ann-add",
   annPin: "bella:ann-pin",
   annDelete: "bella:ann-delete",
+  courseInfo: "bella:course-info",
+  setSyllabus: "bella:set-syllabus",
+  suggestTasks: "bella:suggest-tasks",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -33,6 +36,9 @@ contextBridge.exposeInMainWorld("bella", {
   onLibraryChanged: (callback: (course: string | null) => void) => {
     ipcRenderer.on(IPC.libraryChanged, (_e, course: string | null) => callback(course));
   },
+  courseInfo: (course: string) => ipcRenderer.invoke(IPC.courseInfo, course),
+  setSyllabus: (course: string, fileName: string | null) => ipcRenderer.invoke(IPC.setSyllabus, course, fileName),
+  suggestTasks: (course: string) => ipcRenderer.invoke(IPC.suggestTasks, course),
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),

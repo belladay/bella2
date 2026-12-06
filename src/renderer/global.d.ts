@@ -44,7 +44,25 @@ interface BellaAnnouncement {
   course?: string; // set in the all-courses list
 }
 
+interface BellaSuggestedTask {
+  title: string;
+  dueDate: string | null;
+  dueTime?: string;
+  notes?: string;
+}
+
+interface BellaSuggestResult {
+  ok: boolean;
+  tasks?: BellaSuggestedTask[];
+  usedFiles?: string[];
+  skippedFiles?: string[];
+  error?: string;
+}
+
 interface BellaApi {
+  courseInfo(course: string): Promise<{ syllabus?: string }>;
+  setSyllabus(course: string, fileName: string | null): Promise<{ syllabus?: string }>;
+  suggestTasks(course: string): Promise<BellaSuggestResult>;
   announcements: {
     list(course: string): Promise<BellaAnnouncement[]>;
     recent(): Promise<BellaAnnouncement[]>;
