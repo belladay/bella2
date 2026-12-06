@@ -10,6 +10,9 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand">Bella <span>2</span></div>
+      <ul class="nav-list">
+        <li id="nav-calendar" class="nav-item">Calendar</li>
+      </ul>
       <div class="section-label">Courses</div>
       <ul id="course-list" class="course-list"></ul>
       <div class="sidebar-footer">
@@ -18,27 +21,72 @@
       </div>
     </aside>
 
-    <section class="files">
-      <header class="pane-header">
-        <h2 id="files-title">Files</h2>
-        <span id="files-count" class="muted"></span>
-      </header>
-      <ul id="file-list" class="file-list"></ul>
-      <div id="files-empty" class="empty hidden"></div>
-    </section>
+    <!-- One course: files or homework on the left, chat on the right -->
+    <div id="course-view" class="course-view">
+      <section class="files">
+        <header class="pane-header">
+          <h2 id="files-title">Files</h2>
+          <span id="files-count" class="muted"></span>
+        </header>
+        <nav class="tabs" id="course-tabs">
+          <button class="tab active" data-tab="files">Files</button>
+          <button class="tab" data-tab="homework">Homework <span id="hw-badge" class="badge hidden"></span></button>
+        </nav>
 
-    <main class="chat">
-      <header class="pane-header">
-        <h2 id="chat-title">Pick a file to start</h2>
-      </header>
-      <div id="messages" class="messages">
-        <div class="empty" id="chat-empty">Choose a course on the left, then a PDF. Answers come only from that file.</div>
-      </div>
-      <form id="ask-form" class="ask-form">
-        <textarea id="question" rows="2" placeholder="Ask a question about this file…" disabled></textarea>
-        <button id="send" type="submit" disabled>Ask</button>
-      </form>
-    </main>
+        <div id="tab-files" class="tab-panel">
+          <ul id="file-list" class="file-list"></ul>
+          <div id="files-empty" class="empty hidden"></div>
+        </div>
+
+        <div id="tab-homework" class="tab-panel hidden">
+          <form id="hw-form" class="hw-form">
+            <div class="hw-form-row">
+              <input id="hw-title" type="text" placeholder="New homework…" maxlength="200" />
+              <button type="submit">Add</button>
+            </div>
+            <div class="hw-form-row">
+              <input id="hw-date" type="date" title="Due date" />
+              <input id="hw-time" type="time" title="Due time (optional)" />
+            </div>
+            <div id="hw-error" class="form-error hidden"></div>
+          </form>
+          <div id="hw-list" class="hw-list"></div>
+        </div>
+      </section>
+
+      <main class="chat">
+        <header class="pane-header">
+          <h2 id="chat-title">Pick a file to start</h2>
+        </header>
+        <div id="messages" class="messages"></div>
+        <form id="ask-form" class="ask-form">
+          <textarea id="question" rows="2" placeholder="Ask a question about this file…" disabled></textarea>
+          <button id="send" type="submit" disabled>Ask</button>
+        </form>
+      </main>
+    </div>
+
+    <!-- Calendar across every course -->
+    <div id="calendar-view" class="calendar-view hidden">
+      <section class="cal-main">
+        <header class="pane-header cal-header">
+          <h2 id="cal-title"></h2>
+          <div class="cal-nav">
+            <button id="cal-prev" class="icon-btn" title="Previous month">‹</button>
+            <button id="cal-today" class="text-btn">Today</button>
+            <button id="cal-next" class="icon-btn" title="Next month">›</button>
+          </div>
+        </header>
+        <div class="cal-weekdays">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+        <div id="cal-grid" class="cal-grid"></div>
+      </section>
+      <aside class="cal-side">
+        <header class="pane-header"><h2>Upcoming</h2></header>
+        <div id="upcoming-list" class="upcoming-list"></div>
+      </aside>
+    </div>
   </div>
   <script type="module" src="renderer.js"></script>
 </body>

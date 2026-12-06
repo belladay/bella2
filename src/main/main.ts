@@ -8,6 +8,15 @@ import { getDocumentText } from "../engine/cache";
 import { askAboutDocument } from "../engine/ask";
 import { AskResult, CourseFile, IPC } from "../shared/types";
 import { watchCourses } from "./watcher";
+import {
+  addHomework,
+  deleteHomework,
+  HomeworkPatch,
+  listAllHomework,
+  listHomework,
+  NewHomework,
+  updateHomework,
+} from "../engine/homework";
 
 // The .env file sits in the project folder, next to package.json.
 dotenv.config({ path: path.join(app.getAppPath(), ".env") });
@@ -69,6 +78,16 @@ function registerIpc() {
       }
     }
   );
+
+  ipcMain.handle(IPC.homeworkList, (_e, course: string) => listHomework(courseDir(course)));
+  ipcMain.handle(IPC.homeworkAll, () => listAllHomework(coursesRoot));
+  ipcMain.handle(IPC.homeworkAdd, (_e, course: string, input: NewHomework) =>
+    addHomework(courseDir(course), input)
+  );
+  ipcMain.handle(IPC.homeworkUpdate, (_e, course: string, id: string, patch: HomeworkPatch) =>
+    updateHomework(courseDir(course), id, patch)
+  );
+  ipcMain.handle(IPC.homeworkDelete, (_e, course: string, id: string) => deleteHomework(courseDir(course), id));
 
   ipcMain.handle(IPC.openCoursesFolder, async () => {
     await fs.mkdir(coursesRoot, { recursive: true });

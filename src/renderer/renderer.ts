@@ -1,17 +1,26 @@
 // Renderer script for the Bella 2 window. Talks to the main process only
 // through window.bella (see preload.ts).
+import { describeDue, dueStatus, toISODate, todayISO } from "./dates.js";
 
 interface ChatMessage {
   role: "user" | "bella" | "error";
   text: string;
 }
 
+type View = "course" | "calendar";
+type Tab = "files" | "homework";
+
 const state = {
+  view: "course" as View,
+  tab: "files" as Tab,
   courses: [] as string[],
   files: [] as BellaCourseFile[],
   course: null as string | null,
   file: null as string | null,
   busy: false,
+  homework: [] as BellaHomework[],
+  allHomework: [] as BellaHomework[],
+  calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   // Conversation per course/file, kept while the app is open.
   chats: new Map<string, ChatMessage[]>(),
   knownFiles: new Map<string, Set<string>>(),
@@ -28,6 +37,18 @@ const messages = $<HTMLDivElement>("messages");
 const form = $<HTMLFormElement>("ask-form");
 const questionBox = $<HTMLTextAreaElement>("question");
 const sendButton = $<HTMLButtonElement>("send");
+const courseView = $<HTMLDivElement>("course-view");
+const calendarView = $<HTMLDivElement>("calendar-view");
+const navCalendar = $<HTMLLIElement>("nav-calendar");
+const hwForm = $<HTMLFormElement>("hw-form");
+const hwTitle = $<HTMLInputElement>("hw-title");
+const hwDate = $<HTMLInputElement>("hw-date");
+const hwTime = $<HTMLInputElement>("hw-time");
+const hwError = $<HTMLDivElement>("hw-error");
+const hwList = $<HTMLDivElement>("hw-list");
+const hwBadge = $<HTMLSpanElement>("hw-badge");
+
+// ---------- helpers ----------
 
 function chatKey(): string | null {
   return state.course && state.file ? `${state.course}/${state.file}` : null;
@@ -50,21 +71,61 @@ function formatAnswer(text: string): string {
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 }
 
+/** Errors thrown in the main process arrive wrapped; keep just the message. */
+function cleanError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+}
+
+const COURSE_COLORS = ["#3f7d63", "#8a5a44", "#4a6a8a", "#7a5c8e", "#9a6a12", "#5f7a3a", "#a04f5f", "#3d7a7a"];
+function courseColor(course: string): string {
+  let h = 0;
+  for (const c of course) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COURSE_COLORS[h % COURSE_COLORS.length];
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ---------- view switching ----------
+
+function showView(view: View) {
+  state.view = view;
+  courseView.classList.toggle("hidden", view !== "course");
+  calendarView.classList.toggle("hidden", view !== "calendar");
+  navCalendar.classList.toggle("active", view === "calendar");
+  renderCourses();
+  if (view === "calendar") void loadCalendar();
+}
+
+function showTab(tab: Tab) {
+  state.tab = tab;
+  document.querySelectorAll<HTMLButtonElement>("#course-tabs .tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tab);
+  });
+  $("tab-files").classList.toggle("hidden", tab !== "files");
+  $("tab-homework").classList.toggle("hidden", tab !== "homework");
+  if (tab === "homework") hwTitle.focus();
+}
+
+// ---------- courses & files ----------
+
 function renderCourses() {
   courseList.innerHTML = "";
   if (state.courses.length === 0) {
-    const li = document.createElement("li");
-    li.className = "empty-note";
-    li.textContent = "No courses yet. Open the courses folder and add a folder per course.";
+    const li = el("li", "empty-note", "No courses yet. Open the courses folder and add a folder per course.");
     courseList.appendChild(li);
     return;
   }
   for (const course of state.courses) {
-    const li = document.createElement("li");
-    li.textContent = course;
+    const li = el("li", undefined, course);
     li.title = course;
-    if (course === state.course) li.classList.add("active");
-    li.addEventListener("click", () => selectCourse(course));
+    if (state.view === "course" && course === state.course) li.classList.add("active");
+    li.addEventListener("click", () => void selectCourse(course));
     courseList.appendChild(li);
   }
 }
@@ -86,51 +147,13 @@ function renderFiles(newNames: Set<string> = new Set()) {
   }
   filesEmpty.classList.add("hidden");
   for (const f of state.files) {
-    const li = document.createElement("li");
+    const li = el("li");
     if (f.name === state.file) li.classList.add("active");
     if (newNames.has(f.name)) li.classList.add("new");
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = f.name;
-    const meta = document.createElement("span");
-    meta.className = "meta";
-    meta.textContent = formatSize(f.sizeBytes);
-    li.append(name, meta);
+    li.append(el("span", "name", f.name), el("span", "meta", formatSize(f.sizeBytes)));
     li.addEventListener("click", () => selectFile(f.name));
     fileList.appendChild(li);
   }
-}
-
-function renderChat() {
-  const key = chatKey();
-  chatTitle.textContent = state.file ? `Asking about: ${state.file}` : "Pick a file to start";
-  questionBox.disabled = !state.file || state.busy;
-  sendButton.disabled = !state.file || state.busy;
-  messages.innerHTML = "";
-
-  const history = key ? state.chats.get(key) ?? [] : [];
-  if (!key || history.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = state.file
-      ? "Ask anything about this file. Answers come only from what's in it."
-      : "Choose a course on the left, then a PDF. Answers come only from that file.";
-    messages.appendChild(empty);
-  }
-  for (const m of history) {
-    const div = document.createElement("div");
-    div.className = `msg ${m.role}`;
-    if (m.role === "bella") div.innerHTML = formatAnswer(m.text);
-    else div.textContent = m.text;
-    messages.appendChild(div);
-  }
-  if (state.busy && key) {
-    const div = document.createElement("div");
-    div.className = "msg bella thinking";
-    div.textContent = "Reading the file and thinking…";
-    messages.appendChild(div);
-  }
-  messages.scrollTop = messages.scrollHeight;
 }
 
 async function loadCourses() {
@@ -139,6 +162,7 @@ async function loadCourses() {
     state.course = null;
     state.file = null;
     state.files = [];
+    state.homework = [];
   }
   renderCourses();
 }
@@ -165,13 +189,14 @@ async function loadFiles(highlightNew = false) {
   renderChat();
 }
 
-async function selectCourse(course: string) {
+async function selectCourse(course: string, tab: Tab = state.tab) {
   if (state.busy) return;
   state.course = course;
   state.file = null;
-  renderCourses();
+  showView("course");
+  showTab(tab);
   renderChat();
-  await loadFiles();
+  await Promise.all([loadFiles(), loadHomework()]);
 }
 
 function selectFile(name: string) {
@@ -180,6 +205,37 @@ function selectFile(name: string) {
   renderFiles();
   renderChat();
   questionBox.focus();
+}
+
+// ---------- chat ----------
+
+function renderChat() {
+  const key = chatKey();
+  chatTitle.textContent = state.file ? `Asking about: ${state.file}` : "Pick a file to start";
+  questionBox.disabled = !state.file || state.busy;
+  sendButton.disabled = !state.file || state.busy;
+  messages.innerHTML = "";
+
+  const history = key ? state.chats.get(key) ?? [] : [];
+  if (!key || history.length === 0) {
+    messages.appendChild(
+      el(
+        "div",
+        "empty",
+        state.file
+          ? "Ask anything about this file. Answers come only from what's in it."
+          : "Choose a course on the left, then a PDF. Answers come only from that file."
+      )
+    );
+  }
+  for (const m of history) {
+    const div = el("div", `msg ${m.role}`);
+    if (m.role === "bella") div.innerHTML = formatAnswer(m.text);
+    else div.textContent = m.text;
+    messages.appendChild(div);
+  }
+  if (state.busy && key) messages.appendChild(el("div", "msg bella thinking", "Reading the file and thinking…"));
+  messages.scrollTop = messages.scrollHeight;
 }
 
 async function ask(question: string) {
@@ -202,6 +258,185 @@ async function ask(question: string) {
   questionBox.focus();
 }
 
+// ---------- homework ----------
+
+function homeworkRow(h: BellaHomework, course: string, opts: { showCourse?: boolean; onOpen?: () => void } = {}) {
+  const status = dueStatus(h);
+  const row = el("div", `hw-item${h.done ? " done" : ""}`);
+
+  const check = el("input");
+  check.type = "checkbox";
+  check.checked = h.done;
+  check.title = h.done ? "Mark as not done" : "Mark as done";
+  check.addEventListener("click", (e) => e.stopPropagation());
+  check.addEventListener("change", () => void toggleHomework(course, h.id, check.checked));
+
+  const body = el("div", "hw-body");
+  const title = el("div", "hw-title");
+  if (opts.showCourse) {
+    const tag = el("span", "course-tag", course);
+    tag.style.background = courseColor(course);
+    title.appendChild(tag);
+  }
+  title.appendChild(document.createTextNode(h.title));
+  const dueClass = status === "overdue" ? " overdue" : status === "soon" ? " soon" : "";
+  body.append(title, el("div", `hw-due${dueClass}`, describeDue(h)));
+  row.append(check, body);
+
+  if (!opts.showCourse) {
+    const del = el("button", "hw-delete", "×");
+    del.title = "Delete";
+    del.addEventListener("click", () => void removeHomework(course, h.id));
+    row.appendChild(del);
+  }
+  if (opts.onOpen) row.addEventListener("click", opts.onOpen);
+  return row;
+}
+
+function renderHomework() {
+  hwList.innerHTML = "";
+  const open = state.homework.filter((h) => !h.done);
+  const done = state.homework.filter((h) => h.done);
+  const overdue = open.filter((h) => dueStatus(h) === "overdue");
+
+  hwBadge.textContent = String(open.length);
+  hwBadge.classList.toggle("hidden", open.length === 0);
+  hwBadge.classList.toggle("warn", overdue.length > 0);
+
+  if (!state.course) return;
+  if (state.homework.length === 0) {
+    hwList.appendChild(el("div", "empty", "Nothing due. Add homework above and it shows up here and on the calendar."));
+    return;
+  }
+  const groups: [string, BellaHomework[]][] = [
+    ["Overdue", overdue],
+    ["To do", open.filter((h) => dueStatus(h) !== "overdue")],
+    ["Done", done],
+  ];
+  for (const [label, items] of groups) {
+    if (items.length === 0) continue;
+    hwList.appendChild(el("div", "hw-group", label));
+    for (const h of items) hwList.appendChild(homeworkRow(h, state.course));
+  }
+}
+
+async function loadHomework() {
+  if (!state.course) {
+    state.homework = [];
+    renderHomework();
+    return;
+  }
+  const course = state.course;
+  const items = await window.bella.homework.list(course);
+  if (course !== state.course) return;
+  state.homework = items;
+  renderHomework();
+}
+
+async function refreshAfterHomeworkChange() {
+  if (state.view === "calendar") await loadCalendar();
+  else await loadHomework();
+}
+
+async function toggleHomework(course: string, id: string, done: boolean) {
+  await window.bella.homework.update(course, id, { done });
+  await refreshAfterHomeworkChange();
+}
+
+async function removeHomework(course: string, id: string) {
+  await window.bella.homework.remove(course, id);
+  await refreshAfterHomeworkChange();
+}
+
+hwForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.course) return;
+  hwError.classList.add("hidden");
+  const title = hwTitle.value.trim();
+  if (!title) return showHwError("Give it a title.");
+  if (!hwDate.value) return showHwError("Pick a due date.");
+  try {
+    await window.bella.homework.add(state.course, {
+      title,
+      dueDate: hwDate.value,
+      ...(hwTime.value ? { dueTime: hwTime.value } : {}),
+    });
+    hwTitle.value = "";
+    hwTime.value = "";
+    await loadHomework();
+    hwTitle.focus();
+  } catch (err) {
+    showHwError(cleanError(err));
+  }
+});
+
+function showHwError(msg: string) {
+  hwError.textContent = msg;
+  hwError.classList.remove("hidden");
+}
+
+// ---------- calendar ----------
+
+async function loadCalendar() {
+  state.allHomework = await window.bella.homework.all();
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const month = state.calMonth;
+  $("cal-title").textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const byDate = new Map<string, BellaHomework[]>();
+  for (const h of state.allHomework) {
+    const list = byDate.get(h.dueDate) ?? [];
+    list.push(h);
+    byDate.set(h.dueDate, list);
+  }
+
+  const grid = $("cal-grid");
+  grid.innerHTML = "";
+  const start = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const today = todayISO();
+  const MAX_CHIPS = 3;
+  for (let i = 0; i < 42; i++) {
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const iso = toISODate(day);
+    const cell = el("div", "cal-day");
+    if (day.getMonth() !== month.getMonth()) cell.classList.add("other");
+    if (iso === today) cell.classList.add("today");
+    cell.appendChild(el("div", "cal-date", String(day.getDate())));
+    const items = byDate.get(iso) ?? [];
+    for (const h of items.slice(0, MAX_CHIPS)) {
+      const chip = el("div", `cal-chip${h.done ? " done" : ""}`, h.title);
+      chip.style.background = courseColor(h.course!);
+      chip.title = `${h.course}: ${h.title}\n${describeDue(h)}`;
+      chip.addEventListener("click", () => void selectCourse(h.course!, "homework"));
+      cell.appendChild(chip);
+    }
+    if (items.length > MAX_CHIPS) cell.appendChild(el("div", "cal-more", `+${items.length - MAX_CHIPS} more`));
+    grid.appendChild(cell);
+  }
+
+  const upcoming = $("upcoming-list");
+  upcoming.innerHTML = "";
+  const open = state.allHomework.filter((h) => !h.done);
+  if (open.length === 0) {
+    upcoming.appendChild(el("div", "empty", "Nothing coming up. Add homework from a course's Homework tab."));
+  }
+  for (const h of open) {
+    upcoming.appendChild(
+      homeworkRow(h, h.course!, { showCourse: true, onOpen: () => void selectCourse(h.course!, "homework") })
+    );
+  }
+}
+
+function shiftMonth(delta: number) {
+  state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + delta, 1);
+  renderCalendar();
+}
+
+// ---------- wiring ----------
+
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = questionBox.value.trim();
@@ -218,17 +453,43 @@ questionBox.addEventListener("keydown", (e) => {
   }
 });
 
+document.querySelectorAll<HTMLButtonElement>("#course-tabs .tab").forEach((b) => {
+  b.addEventListener("click", () => showTab(b.dataset.tab as Tab));
+});
+navCalendar.addEventListener("click", () => {
+  if (!state.busy) showView("calendar");
+});
+$("cal-prev").addEventListener("click", () => shiftMonth(-1));
+$("cal-next").addEventListener("click", () => shiftMonth(1));
+$("cal-today").addEventListener("click", () => {
+  const now = new Date();
+  state.calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  renderCalendar();
+});
 $<HTMLButtonElement>("open-folder").addEventListener("click", () => window.bella.openCoursesFolder());
 
 window.bella.onLibraryChanged(async (course) => {
   await loadCourses();
+  if (state.view === "calendar") await loadCalendar();
   if (state.course && (course === null || course === state.course)) await loadFiles(true);
   else if (!state.course) renderFiles();
 });
 
+// Default the due date to a week from today.
+function resetDueDate() {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  hwDate.value = toISODate(d);
+}
+
 (async () => {
+  resetDueDate();
   $<HTMLDivElement>("courses-root").textContent = await window.bella.getCoursesRoot();
   await loadCourses();
   if (state.courses.length > 0) await selectCourse(state.courses[0]);
-  else renderFiles();
+  else {
+    renderFiles();
+    renderChat();
+  }
 })();
+

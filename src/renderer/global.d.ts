@@ -11,7 +11,32 @@ interface BellaAskResult {
   fromCache?: boolean;
 }
 
+interface BellaHomework {
+  id: string;
+  title: string;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // HH:MM
+  notes?: string;
+  done: boolean;
+  createdAt: string;
+  course?: string; // set in the all-courses list
+}
+
+interface BellaNewHomework {
+  title: string;
+  dueDate: string;
+  dueTime?: string;
+  notes?: string;
+}
+
 interface BellaApi {
+  homework: {
+    list(course: string): Promise<BellaHomework[]>;
+    all(): Promise<BellaHomework[]>;
+    add(course: string, input: BellaNewHomework): Promise<BellaHomework>;
+    update(course: string, id: string, patch: Partial<BellaHomework>): Promise<BellaHomework>;
+    remove(course: string, id: string): Promise<void>;
+  };
   getCoursesRoot(): Promise<string>;
   listCourses(): Promise<string[]>;
   listFiles(course: string): Promise<BellaCourseFile[]>;

@@ -17,4 +17,9 @@ export const IPC = {
   ask: "bella:ask",
   openCoursesFolder: "bella:open-courses-folder",
   libraryChanged: "bella:library-changed",
+  homeworkList: "bella:homework-list",
+  homeworkAll: "bella:homework-all",
+  homeworkAdd: "bella:homework-add",
+  homeworkUpdate: "bella:homework-update",
+  homeworkDelete: "bella:homework-delete",
 } as const;
