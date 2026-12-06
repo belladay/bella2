@@ -8,7 +8,7 @@ interface ChatMessage {
 }
 
 type View = "course" | "calendar";
-type Tab = "files" | "homework";
+type Tab = "files" | "homework" | "announcements";
 
 const state = {
   view: "course" as View,
@@ -20,6 +20,8 @@ const state = {
   busy: false,
   homework: [] as BellaHomework[],
   allHomework: [] as BellaHomework[],
+  announcements: [] as BellaAnnouncement[],
+  recentAnnouncements: [] as BellaAnnouncement[],
   calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   // Conversation per course/file, kept while the app is open.
   chats: new Map<string, ChatMessage[]>(),
@@ -111,7 +113,9 @@ function showTab(tab: Tab) {
   });
   $("tab-files").classList.toggle("hidden", tab !== "files");
   $("tab-homework").classList.toggle("hidden", tab !== "homework");
+  $("tab-announcements").classList.toggle("hidden", tab !== "announcements");
   if (tab === "homework") hwTitle.focus();
+  if (tab === "announcements") $<HTMLInputElement>("ann-title").focus();
 }
 
 // ---------- courses & files ----------
@@ -198,7 +202,7 @@ async function selectCourse(course: string, tab: Tab = state.tab) {
   showView("course");
   showTab(tab);
   renderChat();
-  await Promise.all([loadFiles(), loadHomework()]);
+  await Promise.all([loadFiles(), loadHomework(), loadAnnouncements()]);
 }
 
 async function selectFile(name: string) {
@@ -394,11 +398,109 @@ function showHwError(msg: string) {
   hwError.classList.remove("hidden");
 }
 
+// ---------- announcements ----------
+
+function formatPosted(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function announcementCard(a: BellaAnnouncement, course: string, opts: { compact?: boolean } = {}) {
+  const card = el("div", `ann-card${a.pinned ? " pinned" : ""}`);
+  const head = el("div", "ann-head");
+  const title = el("div", "ann-title");
+  if (opts.compact) {
+    const tag = el("span", "course-tag", course);
+    tag.style.background = courseColor(course);
+    title.appendChild(tag);
+  }
+  title.appendChild(document.createTextNode(a.title));
+  head.appendChild(title);
+  if (!opts.compact) {
+    const pin = el("button", "ann-btn", a.pinned ? "Unpin" : "Pin");
+    pin.addEventListener("click", async () => {
+      await window.bella.announcements.setPinned(course, a.id, !a.pinned);
+      await loadAnnouncements();
+    });
+    const del = el("button", "ann-btn danger", "Delete");
+    del.addEventListener("click", async () => {
+      await window.bella.announcements.remove(course, a.id);
+      await loadAnnouncements();
+    });
+    head.append(pin, del);
+  }
+  card.appendChild(head);
+  if (a.body) card.appendChild(el("div", "ann-body", a.body));
+  card.appendChild(el("div", "ann-meta", `${a.pinned ? "Pinned · " : ""}${formatPosted(a.createdAt)}`));
+  return card;
+}
+
+function renderAnnouncements() {
+  const list = $("ann-list");
+  list.innerHTML = "";
+  if (!state.course) return;
+  if (state.announcements.length === 0) {
+    list.appendChild(el("div", "empty", "No announcements yet. Post one above, like a room change or an exam date."));
+    return;
+  }
+  for (const a of state.announcements) list.appendChild(announcementCard(a, state.course));
+}
+
+async function loadAnnouncements() {
+  if (!state.course) {
+    state.announcements = [];
+    renderAnnouncements();
+    return;
+  }
+  const course = state.course;
+  const items = await window.bella.announcements.list(course);
+  if (course !== state.course) return;
+  state.announcements = items;
+  renderAnnouncements();
+}
+
+$<HTMLFormElement>("ann-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.course) return;
+  const titleBox = $<HTMLInputElement>("ann-title");
+  const bodyBox = $<HTMLTextAreaElement>("ann-body");
+  const err = $("ann-error");
+  err.classList.add("hidden");
+  if (!titleBox.value.trim()) {
+    err.textContent = "Give it a title.";
+    err.classList.remove("hidden");
+    return;
+  }
+  try {
+    await window.bella.announcements.add(state.course, { title: titleBox.value, body: bodyBox.value });
+    titleBox.value = "";
+    bodyBox.value = "";
+    await loadAnnouncements();
+  } catch (ex) {
+    err.textContent = cleanError(ex);
+    err.classList.remove("hidden");
+  }
+});
+
 // ---------- calendar ----------
 
 async function loadCalendar() {
-  state.allHomework = await window.bella.homework.all();
+  [state.allHomework, state.recentAnnouncements] = await Promise.all([
+    window.bella.homework.all(),
+    window.bella.announcements.recent(),
+  ]);
   renderCalendar();
+  renderRecentAnnouncements();
+}
+
+function renderRecentAnnouncements() {
+  const list = $("cal-ann-list");
+  list.innerHTML = "";
+  $("cal-ann-section").classList.toggle("hidden", state.recentAnnouncements.length === 0);
+  for (const a of state.recentAnnouncements) {
+    const card = announcementCard(a, a.course!, { compact: true });
+    card.addEventListener("click", () => void selectCourse(a.course!, "announcements"));
+    list.appendChild(card);
+  }
 }
 
 function renderCalendar() {

@@ -35,7 +35,23 @@ interface BellaSavedMessage {
   at: string;
 }
 
+interface BellaAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  createdAt: string;
+  course?: string; // set in the all-courses list
+}
+
 interface BellaApi {
+  announcements: {
+    list(course: string): Promise<BellaAnnouncement[]>;
+    recent(): Promise<BellaAnnouncement[]>;
+    add(course: string, input: { title: string; body?: string }): Promise<BellaAnnouncement>;
+    setPinned(course: string, id: string, pinned: boolean): Promise<void>;
+    remove(course: string, id: string): Promise<void>;
+  };
   chat: {
     load(course: string, fileName: string): Promise<BellaSavedMessage[]>;
     clear(course: string, fileName: string): Promise<void>;

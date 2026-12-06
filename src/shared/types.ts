@@ -24,4 +24,9 @@ export const IPC = {
   homeworkDelete: "bella:homework-delete",
   chatLoad: "bella:chat-load",
   chatClear: "bella:chat-clear",
+  annList: "bella:ann-list",
+  annRecent: "bella:ann-recent",
+  annAdd: "bella:ann-add",
+  annPin: "bella:ann-pin",
+  annDelete: "bella:ann-delete",
 } as const;

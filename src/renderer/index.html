@@ -31,6 +31,7 @@
         <nav class="tabs" id="course-tabs">
           <button class="tab active" data-tab="files">Files</button>
           <button class="tab" data-tab="homework">Homework <span id="hw-badge" class="badge hidden"></span></button>
+          <button class="tab" data-tab="announcements">Announcements</button>
         </nav>
 
         <div id="tab-files" class="tab-panel">
@@ -51,6 +52,18 @@
             <div id="hw-error" class="form-error hidden"></div>
           </form>
           <div id="hw-list" class="hw-list"></div>
+        </div>
+
+        <div id="tab-announcements" class="tab-panel hidden">
+          <form id="ann-form" class="hw-form">
+            <input id="ann-title" type="text" placeholder="Announcement title" maxlength="200" />
+            <textarea id="ann-body" rows="3" placeholder="Details (optional)"></textarea>
+            <div class="hw-form-row ann-actions">
+              <div id="ann-error" class="form-error hidden"></div>
+              <button type="submit">Post</button>
+            </div>
+          </form>
+          <div id="ann-list" class="ann-list"></div>
         </div>
       </section>
 
@@ -84,6 +97,10 @@
         <div id="cal-grid" class="cal-grid"></div>
       </section>
       <aside class="cal-side">
+        <div id="cal-ann-section" class="hidden">
+          <header class="pane-header"><h2>Announcements</h2></header>
+          <div id="cal-ann-list" class="ann-list compact"></div>
+        </div>
         <header class="pane-header"><h2>Upcoming</h2></header>
         <div id="upcoming-list" class="upcoming-list"></div>
       </aside>

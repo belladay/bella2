@@ -10,6 +10,13 @@ import { AskResult, CourseFile, IPC } from "../shared/types";
 import { watchCourses } from "./watcher";
 import { appendChat, clearChat, loadChat } from "../engine/chats";
 import {
+  addAnnouncement,
+  deleteAnnouncement,
+  listAnnouncements,
+  recentAnnouncements,
+  setAnnouncementPinned,
+} from "../engine/announcements";
+import {
   addHomework,
   deleteHomework,
   HomeworkPatch,
@@ -102,6 +109,16 @@ function registerIpc() {
     updateHomework(courseDir(course), id, patch)
   );
   ipcMain.handle(IPC.homeworkDelete, (_e, course: string, id: string) => deleteHomework(courseDir(course), id));
+
+  ipcMain.handle(IPC.annList, (_e, course: string) => listAnnouncements(courseDir(course)));
+  ipcMain.handle(IPC.annRecent, () => recentAnnouncements(coursesRoot));
+  ipcMain.handle(IPC.annAdd, (_e, course: string, input: { title: string; body?: string }) =>
+    addAnnouncement(courseDir(course), input)
+  );
+  ipcMain.handle(IPC.annPin, (_e, course: string, id: string, pinned: boolean) =>
+    setAnnouncementPinned(courseDir(course), id, pinned)
+  );
+  ipcMain.handle(IPC.annDelete, (_e, course: string, id: string) => deleteAnnouncement(courseDir(course), id));
 
   ipcMain.handle(IPC.openCoursesFolder, async () => {
     await fs.mkdir(coursesRoot, { recursive: true });

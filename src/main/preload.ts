@@ -16,6 +16,11 @@ const IPC = {
   homeworkDelete: "bella:homework-delete",
   chatLoad: "bella:chat-load",
   chatClear: "bella:chat-clear",
+  annList: "bella:ann-list",
+  annRecent: "bella:ann-recent",
+  annAdd: "bella:ann-add",
+  annPin: "bella:ann-pin",
+  annDelete: "bella:ann-delete",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -31,6 +36,13 @@ contextBridge.exposeInMainWorld("bella", {
   chat: {
     load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
     clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),
+  },
+  announcements: {
+    list: (course: string) => ipcRenderer.invoke(IPC.annList, course),
+    recent: () => ipcRenderer.invoke(IPC.annRecent),
+    add: (course: string, input: unknown) => ipcRenderer.invoke(IPC.annAdd, course, input),
+    setPinned: (course: string, id: string, pinned: boolean) => ipcRenderer.invoke(IPC.annPin, course, id, pinned),
+    remove: (course: string, id: string) => ipcRenderer.invoke(IPC.annDelete, course, id),
   },
   homework: {
     list: (course: string) => ipcRenderer.invoke(IPC.homeworkList, course),
