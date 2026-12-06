@@ -29,7 +29,17 @@ interface BellaNewHomework {
   notes?: string;
 }
 
+interface BellaSavedMessage {
+  role: "user" | "bella" | "error";
+  text: string;
+  at: string;
+}
+
 interface BellaApi {
+  chat: {
+    load(course: string, fileName: string): Promise<BellaSavedMessage[]>;
+    clear(course: string, fileName: string): Promise<void>;
+  };
   homework: {
     list(course: string): Promise<BellaHomework[]>;
     all(): Promise<BellaHomework[]>;

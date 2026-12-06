@@ -14,6 +14,8 @@ const IPC = {
   homeworkAdd: "bella:homework-add",
   homeworkUpdate: "bella:homework-update",
   homeworkDelete: "bella:homework-delete",
+  chatLoad: "bella:chat-load",
+  chatClear: "bella:chat-clear",
 };
 
 contextBridge.exposeInMainWorld("bella", {
@@ -25,6 +27,10 @@ contextBridge.exposeInMainWorld("bella", {
   openCoursesFolder: () => ipcRenderer.invoke(IPC.openCoursesFolder),
   onLibraryChanged: (callback: (course: string | null) => void) => {
     ipcRenderer.on(IPC.libraryChanged, (_e, course: string | null) => callback(course));
+  },
+  chat: {
+    load: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatLoad, course, fileName),
+    clear: (course: string, fileName: string) => ipcRenderer.invoke(IPC.chatClear, course, fileName),
   },
   homework: {
     list: (course: string) => ipcRenderer.invoke(IPC.homeworkList, course),

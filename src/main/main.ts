@@ -8,6 +8,7 @@ import { getDocumentText } from "../engine/cache";
 import { askAboutDocument } from "../engine/ask";
 import { AskResult, CourseFile, IPC } from "../shared/types";
 import { watchCourses } from "./watcher";
+import { appendChat, clearChat, loadChat } from "../engine/chats";
 import {
   addHomework,
   deleteHomework,
@@ -68,16 +69,29 @@ function registerIpc() {
   ipcMain.handle(
     IPC.ask,
     async (_e, course: string, fileName: string, question: string): Promise<AskResult> => {
+      const dir = courseDir(course);
+      let result: AskResult;
       try {
-        const dir = courseDir(course);
         const { text, fromCache } = await getDocumentText(dir, fileName);
         const answer = await askAboutDocument({ documentText: text, fileName, question });
-        return { ok: true, answer, fromCache };
+        result = { ok: true, answer, fromCache };
       } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        result = { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
+      // Save answered questions so they're there next time the app opens.
+      // Errors (like a missing key) are shown but not saved.
+      if (result.ok) {
+        await appendChat(dir, fileName, [
+          { role: "user", text: question },
+          { role: "bella", text: result.answer || "" },
+        ]).catch((err) => console.warn("Could not save chat:", err));
+      }
+      return result;
     }
   );
+
+  ipcMain.handle(IPC.chatLoad, (_e, course: string, fileName: string) => loadChat(courseDir(course), fileName));
+  ipcMain.handle(IPC.chatClear, (_e, course: string, fileName: string) => clearChat(courseDir(course), fileName));
 
   ipcMain.handle(IPC.homeworkList, (_e, course: string) => listHomework(courseDir(course)));
   ipcMain.handle(IPC.homeworkAll, () => listAllHomework(coursesRoot));

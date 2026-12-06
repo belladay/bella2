@@ -47,6 +47,8 @@ const hwTime = $<HTMLInputElement>("hw-time");
 const hwError = $<HTMLDivElement>("hw-error");
 const hwList = $<HTMLDivElement>("hw-list");
 const hwBadge = $<HTMLSpanElement>("hw-badge");
+const clearChatButton = $<HTMLButtonElement>("clear-chat");
+clearChatButton.addEventListener("click", () => void clearCurrentChat());
 
 // ---------- helpers ----------
 
@@ -151,7 +153,7 @@ function renderFiles(newNames: Set<string> = new Set()) {
     if (f.name === state.file) li.classList.add("active");
     if (newNames.has(f.name)) li.classList.add("new");
     li.append(el("span", "name", f.name), el("span", "meta", formatSize(f.sizeBytes)));
-    li.addEventListener("click", () => selectFile(f.name));
+    li.addEventListener("click", () => void selectFile(f.name));
     fileList.appendChild(li);
   }
 }
@@ -199,12 +201,28 @@ async function selectCourse(course: string, tab: Tab = state.tab) {
   await Promise.all([loadFiles(), loadHomework()]);
 }
 
-function selectFile(name: string) {
+async function selectFile(name: string) {
   if (state.busy) return;
   state.file = name;
   renderFiles();
+  const course = state.course!;
+  const key = `${course}/${name}`;
+  if (!state.chats.has(key)) {
+    // Load the saved conversation for this file from disk the first time it's opened.
+    const saved = await window.bella.chat.load(course, name);
+    state.chats.set(key, saved.map((m) => ({ role: m.role, text: m.text })));
+  }
+  if (state.file !== name || state.course !== course) return;
   renderChat();
   questionBox.focus();
+}
+
+async function clearCurrentChat() {
+  const key = chatKey();
+  if (!key || !state.course || !state.file || state.busy) return;
+  await window.bella.chat.clear(state.course, state.file);
+  state.chats.set(key, []);
+  renderChat();
 }
 
 // ---------- chat ----------
@@ -217,6 +235,7 @@ function renderChat() {
   messages.innerHTML = "";
 
   const history = key ? state.chats.get(key) ?? [] : [];
+  clearChatButton.classList.toggle("hidden", history.length === 0 || state.busy);
   if (!key || history.length === 0) {
     messages.appendChild(
       el(
