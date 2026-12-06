@@ -37,6 +37,8 @@ Courses live in `~/Bella2/Courses` (created on first launch). Make one folder pe
 
 Everything is saved as small JSON files in a hidden `.bella` folder inside each course folder, so it moves with the folder. No database.
 
+**Font:** the app uses Rondo if it's installed on your Mac (Font Book), otherwise the bundled Nunito. To change it, edit `--font` near the top of `src/renderer/styles.css`.
+
 To use a different folder, set `BELLA_COURSES_DIR` in `.env`. To use a different model, set `BELLA_MODEL` (default `claude-sonnet-5-5`).
 
 ## Command line

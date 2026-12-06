@@ -15,11 +15,11 @@ for (const f of fs.readdirSync(src)) {
 // Fonts are bundled locally so the app works offline and the page's
 // Content-Security-Policy can stay strict. To change the font, swap the
 // package below and the @font-face rules at the top of styles.css.
-const fontDir = path.join(root, "node_modules", "@fontsource", "gentium-book-plus", "files");
+const fontDir = path.join(root, "node_modules", "@fontsource", "nunito", "files");
 const fontOut = path.join(out, "fonts");
 fs.mkdirSync(fontOut, { recursive: true });
 for (const f of fs.readdirSync(fontDir)) {
-  if (/^gentium-book-plus-latin-(400|700)-(normal|italic)\.woff2$/.test(f)) {
+  if (/^nunito-latin-(400|700)-(normal|italic)\.woff2$/.test(f)) {
     fs.copyFileSync(path.join(fontDir, f), path.join(fontOut, f));
   }
 }
