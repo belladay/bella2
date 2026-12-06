@@ -94,7 +94,15 @@ interface BellaOverviewCourse {
   nextDue: { title: string; dueDate: string; dueTime?: string } | null;
 }
 
+interface BellaImportRow {
+  grade: { name: string; score?: number; outOf?: number; weight?: number; feedback?: string };
+  action: "add" | "update";
+  matchId?: string;
+  matchName?: string;
+}
+
 interface BellaApi {
+  readGrades(course: string, fileName: string): Promise<{ ok: boolean; rows?: BellaImportRow[]; error?: string }>;
   pasteScreenshot(course: string, png?: Uint8Array): Promise<string>;
   imageDataUrl(course: string, fileName: string): Promise<string | null>;
   setActiveCourse(course: string | null): Promise<void>;

@@ -5,6 +5,7 @@ import os from "os";
 import path from "path";
 import { createCourse, importPdfs, isImage, listCourses, listMaterials, listPdfs, resolvePdf } from "../engine/course";
 import { saveScreenshot } from "../engine/screenshots";
+import { readGradesFromImage } from "../engine/gradeImport";
 import { getDocumentText } from "../engine/cache";
 import { askAboutDocument, askAboutImage, ImageInput } from "../engine/ask";
 import { AskResult, CourseFile, IPC, SuggestResult } from "../shared/types";
@@ -282,6 +283,18 @@ function registerIpc() {
       return saveScreenshot(dir, bytes);
     }
     throw new Error("No image on the clipboard. Take a screenshot with Cmd+Ctrl+Shift+4 (copies it), then paste.");
+  });
+
+  ipcMain.handle(IPC.readGrades, async (_e, course: string, fileName: string) => {
+    try {
+      const dir = courseDir(course);
+      if (!isImage(fileName)) throw new Error("Pick a screenshot (an image file) to read grades from.");
+      const image = loadImageForClaude(resolvePdf(dir, fileName));
+      const { assessments } = await loadGrades(dir);
+      return { ok: true, rows: await readGradesFromImage({ image, existing: assessments }) };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
   });
 
   // Small preview of an image file for the chat panel.

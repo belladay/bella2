@@ -56,4 +56,5 @@ export const IPC = {
   overview: "bella:overview",
   pasteScreenshot: "bella:paste-screenshot",
   imageDataUrl: "bella:image-data-url",
+  readGrades: "bella:read-grades",
 } as const;
