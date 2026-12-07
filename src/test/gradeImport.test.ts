@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseImportedGrades, planImport, readGradesFromImage } from "../engine/gradeImport";
-import { MessagesClient } from "../engine/ask";
+import { MessagesClient } from "../engine/claude";
 
 test("parses grades and drops bad values", () => {
   const reply = `[

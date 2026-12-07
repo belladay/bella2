@@ -1,13 +1,12 @@
 import { ipcMain } from "electron";
 import { IPC } from "../../shared/types";
-import { courseDir, getCoursesRoot } from "../config";
+import { courseDir } from "../config";
 import { loadImageForClaude } from "../images";
 import { failure } from "./context";
 import { isImage, resolveMaterial } from "../../engine/course";
 import { readGradesFromImage } from "../../engine/gradeImport";
 import {
   addAssessment,
-  allGradeSummaries,
   AssessmentPatch,
   deleteAssessment,
   loadGrades,
@@ -23,7 +22,6 @@ export function registerGradeIpc() {
     const grades = await loadGrades(courseDir(course));
     return { grades, summary: summarize(grades) };
   });
-  ipcMain.handle(IPC.gradesAll, () => allGradeSummaries(getCoursesRoot()));
   ipcMain.handle(IPC.gradesAdd, (_e, course: string, input: NewAssessment) => addAssessment(courseDir(course), input));
   ipcMain.handle(IPC.gradesUpdate, (_e, course: string, id: string, patch: AssessmentPatch) =>
     updateAssessment(courseDir(course), id, patch)

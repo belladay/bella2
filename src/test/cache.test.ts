@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
-import { getDocumentText, removeCachedText, CACHE_DIR_NAME } from "../engine/cache";
+import { getDocumentText, removeCachedText } from "../engine/cache";
+import { DATA_DIR_NAME } from "../engine/store";
 
 const SAMPLE = path.join(__dirname, "..", "..", "samples", "ECE-1000", "lecture-03-flip-flops.pdf");
 
@@ -18,7 +19,7 @@ test("extracts once, then serves the text from disk", async () => {
   const first = await getDocumentText(dir, "notes.pdf");
   assert.equal(first.fromCache, false);
   assert.match(first.text, /the Puffin/);
-  await fs.access(path.join(dir, CACHE_DIR_NAME, "notes.pdf.json"));
+  await fs.access(path.join(dir, DATA_DIR_NAME, "notes.pdf.json"));
 
   const second = await getDocumentText(dir, "notes.pdf");
   assert.equal(second.fromCache, true);
@@ -38,5 +39,5 @@ test("removes cached text", async () => {
   const dir = await tempCourse();
   await getDocumentText(dir, "notes.pdf");
   await removeCachedText(dir, "notes.pdf");
-  await assert.rejects(fs.access(path.join(dir, CACHE_DIR_NAME, "notes.pdf.json")));
+  await assert.rejects(fs.access(path.join(dir, DATA_DIR_NAME, "notes.pdf.json")));
 });

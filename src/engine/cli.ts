@@ -1,17 +1,23 @@
 import "dotenv/config";
 import path from "path";
-import { listPdfs, resolveMaterial } from "./course";
+import { listCourseFiles } from "./course";
+import { isDocument } from "./extract";
 import { getDocumentText } from "./cache";
-import { askAboutDocument } from "./ask";
+import { askAboutCourse, CourseDoc } from "./courseAsk";
 
-const USAGE = 'Usage: npm run ask -- <course-folder> "your question" [--file name.pdf]';
+const USAGE = 'Usage: npm run ask -- <course-folder> "your question" [--file path/in/course.pdf]';
 
+/**
+ * Asks a question about a course folder from the terminal, the same way the
+ * app's chat does: it searches every file, and --file points it at one.
+ * The API key comes from .env.
+ */
 async function main() {
   const args = process.argv.slice(2);
   const fileFlag = args.indexOf("--file");
-  let fileName: string | undefined;
+  let focusFile: string | null = null;
   if (fileFlag !== -1) {
-    fileName = args[fileFlag + 1];
+    focusFile = args[fileFlag + 1] ?? null;
     args.splice(fileFlag, 2);
   }
   const [courseDir, ...questionParts] = args;
@@ -21,20 +27,26 @@ async function main() {
     process.exit(1);
   }
 
-  const pdfs = await listPdfs(courseDir);
-  if (pdfs.length === 0) throw new Error(`No PDFs found in ${courseDir}`);
-  if (!fileName) {
-    if (pdfs.length > 1) {
-      throw new Error(`This folder has ${pdfs.length} PDFs, pick one with --file:\n  ${pdfs.join("\n  ")}`);
+  const { readable, unreadable } = await listCourseFiles(courseDir);
+  const docs: CourseDoc[] = [];
+  for (const fileName of readable.filter(isDocument)) {
+    try {
+      const { text, fromCache } = await getDocumentText(courseDir, fileName);
+      console.log(`${fromCache ? "cached " : "read   "} ${fileName} (${text.length} characters)`);
+      docs.push({ fileName, text });
+    } catch (err) {
+      console.log(`skipped ${fileName}: ${err instanceof Error ? err.message : err}`);
     }
-    fileName = pdfs[0];
   }
-
-  const pdfPath = resolveMaterial(courseDir, fileName);
-  console.log(`Reading ${path.basename(pdfPath)}...`);
-  const { text, fromCache } = await getDocumentText(courseDir, fileName);
-  console.log(`${fromCache ? "Loaded cached text" : "Extracted"} (${text.length} characters). Asking Claude...\n`);
-  const answer = await askAboutDocument({ documentText: text, fileName, question });
+  if (docs.length === 0) throw new Error(`No readable files found in ${courseDir}`);
+  console.log("\nAsking Claude...\n");
+  const answer = await askAboutCourse({
+    courseName: path.basename(path.resolve(courseDir)),
+    docs,
+    allFiles: [...readable, ...unreadable],
+    question,
+    focusFile,
+  });
   console.log(answer);
 }
 

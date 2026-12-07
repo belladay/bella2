@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { parseSuggestions, pickSources, suggestTasks } from "../engine/suggest";
 import { getCourseInfo, setSyllabus } from "../engine/courseInfo";
-import { MessagesClient } from "../engine/ask";
+import { MessagesClient } from "../engine/claude";
 
 test("parses a task list and drops malformed entries", () => {
   const reply = `Here you go:
@@ -65,6 +65,7 @@ test("asks Claude once with the course material and existing homework", async ()
 test("remembers which PDF is the syllabus", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bella-info-"));
   assert.deepEqual(await getCourseInfo(dir), {});
+  await fs.writeFile(path.join(dir, "ECE7400-outline.pdf"), "x"); // the marked file has to exist
   await setSyllabus(dir, "ECE7400-outline.pdf");
   assert.equal((await getCourseInfo(dir)).syllabus, "ECE7400-outline.pdf");
   await setSyllabus(dir, null);

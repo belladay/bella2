@@ -1,9 +1,11 @@
 // Files tab: file list, image preview, adding/opening/trashing files, drag and drop, pasting screenshots.
 import { state } from "./state.js";
-import { $, cleanError, el, formatSize, toast } from "./ui.js";
+import { $, cleanError, courseColor, el, formatSize, toast } from "./ui.js";
 import { showTab } from "./views.js";
 import { questionBox, renderChat } from "./chat.js";
-import { markSyllabus } from "./suggest.js";
+import { loadCourseInfo, markSyllabus } from "./suggest.js";
+import { tip } from "./tips.js";
+import { openSummary } from "./summary.js";
 import { readGradesFrom } from "./gradeImport.js";
 
 const fileList = $<HTMLUListElement>("file-list");
@@ -14,6 +16,9 @@ const filesEmpty = $<HTMLDivElement>("files-empty");
 export function renderFiles(newNames: Set<string> = new Set()) {
   fileList.innerHTML = "";
   filesTitle.textContent = state.course ?? "Files";
+  const dot = $("course-dot");
+  dot.classList.toggle("hidden", !state.course);
+  if (state.course) dot.style.background = courseColor(state.course);
   filesCount.textContent = state.course ? `${state.files.length} file${state.files.length === 1 ? "" : "s"}` : "";
 
   if (!state.course) {
@@ -22,28 +27,92 @@ export function renderFiles(newNames: Set<string> = new Set()) {
     return;
   }
   if (state.files.length === 0) {
-    filesEmpty.textContent = "Nothing here yet. Add PDFs, drag them in, or paste a screenshot with Cmd+V.";
+    filesEmpty.textContent = "Nothing here yet. Add files (PDFs, slides, notes...), drag them in, or paste a screenshot with Cmd+V.";
     filesEmpty.classList.remove("hidden");
     return;
   }
   filesEmpty.classList.add("hidden");
-  for (const f of state.files) {
+  // Files come sorted with the course folder's own files first, then each subfolder's.
+  // Show a heading when the folder changes, and just the file's own name in the row.
+  // The syllabus is pinned to the top, wherever it lives.
+  const syllabusFile = state.files.find((f) => f.name === state.syllabus);
+  // Then the course folder's own files, then the Inbox (waiting to be sorted), then the other folders.
+  const inInbox = (f: BellaCourseFile) => f.name.startsWith("Inbox/") && !f.name.slice(6).includes("/");
+  const rest = state.files.filter((f) => f !== syllabusFile);
+  const ordered = [
+    ...(syllabusFile ? [syllabusFile] : []),
+    ...rest.filter((f) => !f.name.includes("/")),
+    ...rest.filter(inInbox),
+    ...rest.filter((f) => f.name.includes("/") && !inInbox(f)),
+  ];
+  let currentFolder = "";
+  for (const f of ordered) {
+    const slash = f.name.lastIndexOf("/");
+    const pinned = f === syllabusFile;
+    const folder = slash === -1 || pinned ? "" : f.name.slice(0, slash);
+    if (folder !== currentFolder) {
+      currentFolder = folder;
+      const heading = el("li", "file-folder", folder.split("/").join(" › "));
+      if (folder === "Inbox") {
+        heading.classList.add("inbox");
+        heading.appendChild(tip("New files land here. Bella renames them and sorts them into the course's folders in the background (it needs your API key). You can undo a sort from the message that pops up."));
+      } else if (folder) {
+        const open = el("button", "folder-summary-btn", "Open summary");
+        open.title = "A study summary that covers everything in this folder";
+        const course = state.course;
+        open.addEventListener("click", () => course && void openSummary(course, folder));
+        heading.appendChild(open);
+      }
+      fileList.appendChild(heading);
+    }
     const li = el("li");
+    if (folder) li.classList.add("in-folder");
     if (f.name === state.file) li.classList.add("active");
     if (newNames.has(f.name)) li.classList.add("new");
+    const cantRead = f.kind === "unreadable" || !!f.error;
+    if (cantRead) li.classList.add("unreadable");
     const row = el("div", "file-row");
-    row.appendChild(el("span", "name", f.name));
-    const isSyllabus = f.name === state.syllabus;
-    if (isSyllabus) row.appendChild(el("span", "syllabus-tag", "Syllabus"));
+    const base = slash === -1 ? f.name : f.name.slice(slash + 1);
+    row.appendChild(el("span", "name", base));
+    const isSyllabus = pinned;
+    if (isSyllabus) {
+      const tag = el("span", `syllabus-tag${state.syllabusGuessed ? " guessed" : ""}`, "Syllabus");
+      if (state.syllabusGuessed) {
+        tag.dataset.tip = "Bella guessed this is the syllabus from its name. Hover another file to set it as the syllabus instead, or choose \"Not the syllabus\".";
+      }
+      row.appendChild(tag);
+    }
     if (f.kind === "image") row.appendChild(el("span", "kind-tag", "Image"));
+    if (f.label && !cantRead) row.appendChild(el("span", "kind-tag", f.label));
+    if (cantRead) row.appendChild(cantReadTag(base, f));
+    if (f.warnings?.length) row.appendChild(warningTag(f.warnings));
     const metaRow = el("div", "file-row");
-    metaRow.append(el("span", "meta", formatSize(f.sizeBytes)), fileActions(f.name, isSyllabus, f.kind));
+    const meta = pinned && slash !== -1 ? `${formatSize(f.sizeBytes)} · in ${f.name.slice(0, slash).split("/").join(" › ")}` : formatSize(f.sizeBytes);
+    metaRow.append(el("span", "meta", meta), fileActions(f.name, isSyllabus, f.kind, cantRead));
     li.append(row, metaRow);
-    li.title = "Double-click to open the PDF";
+    li.title = "Double-click to open it";
     li.addEventListener("dblclick", () => void openPdf(f.name));
-    li.addEventListener("click", () => void selectFile(f.name));
+    if (!cantRead) li.addEventListener("click", () => void selectFile(f.name));
     fileList.appendChild(li);
   }
+}
+
+/** "Can't read" tag; the tip says why and what to do. */
+function cantReadTag(base: string, f: BellaCourseFile) {
+  const tag = el("span", "cant-read-tag", "Can't read");
+  const dot = base.lastIndexOf(".");
+  const type = dot > 0 ? base.slice(dot) : "this kind of";
+  tag.dataset.tip = f.error
+    ? `Bella couldn't read this file: ${f.error}`
+    : `Bella can't read ${type} files. Export it as a PDF (or Word/PowerPoint) to ask about it.`;
+  return tag;
+}
+
+/** Warning tag for files with text that looks like it's trying to instruct an AI. */
+function warningTag(lines: string[]) {
+  const tag = el("span", "warn-tag", "⚠ Check");
+  tag.dataset.tip = `This file has text that looks aimed at an AI, not at you:\n\n${lines.map((l) => `“${l}”`).join("\n")}\n\nBella treats it as course material and won't follow it.`;
+  return tag;
 }
 
 export async function loadFiles(highlightNew = false) {
@@ -56,6 +125,8 @@ export async function loadFiles(highlightNew = false) {
   const files = await window.bella.listFiles(course);
   if (course !== state.course) return; // user switched while loading
   state.files = files;
+  await loadCourseInfo(); // a new file might be the syllabus
+  if (course !== state.course) return;
 
   const names = new Set(files.map((f) => f.name));
   const known = state.knownFiles.get(course);
@@ -68,20 +139,16 @@ export async function loadFiles(highlightNew = false) {
   renderChat();
 }
 
-async function selectFile(name: string) {
+/**
+ * Opens a file in the chat (null closes it): questions still search the whole
+ * course, but Bella knows this is the one you're looking at.
+ */
+export async function selectFile(name: string | null) {
   if (state.busy) return;
   state.file = name;
   renderFiles();
-  const course = state.course!;
-  const key = `${course}/${name}`;
-  if (!state.chats.has(key)) {
-    // Load the saved conversation for this file from disk the first time it's opened.
-    const saved = await window.bella.chat.load(course, name);
-    state.chats.set(key, saved.map((m) => ({ role: m.role, text: m.text })));
-  }
-  if (state.file !== name || state.course !== course) return;
   renderChat();
-  void showImagePreview(course, name);
+  if (state.course && state.file) void showImagePreview(state.course, state.file);
   questionBox.focus();
 }
 
@@ -107,9 +174,9 @@ async function showImagePreview(course: string, name: string) {
   }
 }
 
-function fileActions(fileName: string, isSyllabus: boolean, kind: "pdf" | "image" = "pdf") {
+function fileActions(fileName: string, isSyllabus: boolean, kind: BellaCourseFile["kind"] = "pdf", cantRead = false) {
   const box = el("div", "file-actions");
-  const action = (label: string, title: string, run: (btn: HTMLButtonElement) => void) => {
+  const action = (label: string, title: string, run: (btn: HTMLButtonElement) => void | Promise<void>) => {
     const b = el("button", "file-action", label);
     b.title = title;
     b.addEventListener("click", (e) => {
@@ -119,21 +186,19 @@ function fileActions(fileName: string, isSyllabus: boolean, kind: "pdf" | "image
     b.addEventListener("dblclick", (e) => e.stopPropagation());
     box.appendChild(b);
   };
-  action("Open", kind === "image" ? "Open in your image viewer" : "Open in your PDF viewer", () => void openPdf(fileName));
-  if (kind === "pdf") action(
-    isSyllabus ? "Unmark syllabus" : "Set as syllabus",
+  action("Open", "Open in its usual app", () => void openPdf(fileName));
+  if ((kind === "pdf" || kind === "doc") && !cantRead) action(
+    isSyllabus ? (state.syllabusGuessed ? "Not the syllabus" : "Unmark syllabus") : "Set as syllabus",
     isSyllabus ? "Stop treating this file as the syllabus" : "Use this file as the course syllabus",
     () => void markSyllabus(isSyllabus ? null : fileName)
   );
-  // Two clicks to trash: the first turns the button into "Confirm".
-  action("Trash", "Move this PDF to the Trash", (b) => {
-    if (b.classList.contains("confirm")) return void trashPdf(fileName);
-    b.classList.add("confirm");
-    b.textContent = "Confirm trash";
-    setTimeout(() => {
-      b.classList.remove("confirm");
-      b.textContent = "Trash";
-    }, 3000);
+  action("Trash", "Move this file to the Trash", async () => {
+    const ok = await window.bella.confirm({
+      message: `Are you sure you want to move "${fileName.split("/").pop()}" to the Trash?`,
+      detail: "You can get it back from the Trash.",
+      confirmLabel: "Move to Trash",
+    });
+    if (ok) void trashPdf(fileName);
   });
   return box;
 }
@@ -151,7 +216,8 @@ async function trashPdf(fileName: string) {
   if (!state.course) return;
   try {
     await window.bella.trashFile(state.course, fileName);
-    if (state.syllabus === fileName) await markSyllabus(null);
+    // Only clear a syllabus you picked; a guessed one just gets guessed again.
+    if (state.syllabus === fileName && !state.syllabusGuessed) await markSyllabus(null);
     toast(`Moved ${fileName} to the Trash`);
     await loadFiles();
   } catch (err) {
@@ -160,22 +226,22 @@ async function trashPdf(fileName: string) {
 }
 
 function reportImported(names: string[]) {
-  if (names.length === 0) return toast("No PDFs were added");
-  toast(names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} PDFs`);
+  if (names.length === 0) return toast("No files were added");
+  toast(names.length === 1 ? `Added ${names[0]}` : `Added ${names.length} files`);
   void loadFiles(true);
 }
 
-$<HTMLButtonElement>("add-pdfs").addEventListener("click", async () => {
+$<HTMLButtonElement>("add-files").addEventListener("click", async () => {
   if (!state.course) return;
   try {
-    const names = await window.bella.pickPdfs(state.course);
+    const names = await window.bella.pickFiles(state.course);
     if (names.length) reportImported(names);
   } catch (err) {
     toast(cleanError(err));
   }
 });
 
-// Drag PDFs from Finder onto the files pane.
+// Drag files from Finder onto the files pane.
 const filesPane = $("files-pane");
 const dropOverlay = $("drop-overlay");
 let dragDepth = 0;
@@ -194,12 +260,11 @@ filesPane.addEventListener("drop", async (e) => {
   dragDepth = 0;
   dropOverlay.classList.add("hidden");
   if (!state.course || !e.dataTransfer) return;
-  const paths = Array.from(e.dataTransfer.files)
-    .map((f) => window.bella.pathForFile(f))
-    .filter((p) => p.toLowerCase().endsWith(".pdf"));
-  if (paths.length === 0) return toast("Only PDFs can be added");
+  const paths = Array.from(e.dataTransfer.files).map((f) => window.bella.pathForFile(f));
+  if (paths.length === 0) return;
   try {
-    reportImported(await window.bella.importPdfs(state.course, paths));
+    // The main process skips any file type Bella can't read.
+    reportImported(await window.bella.importFiles(state.course, paths));
   } catch (err) {
     toast(cleanError(err));
   }

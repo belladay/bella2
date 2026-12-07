@@ -1,6 +1,6 @@
 import path from "path";
 import crypto from "crypto";
-import { dataPath, readJson, writeJson } from "./store";
+import { courseData } from "./store";
 import { listCourses } from "./course";
 
 /**
@@ -15,23 +15,24 @@ export interface HomeworkItem {
   /** Optional time as HH:MM (24h). */
   dueTime?: string;
   notes?: string;
+  /** Longer details for the assignment page: instructions, requirements, pasted assignment text. */
+  description?: string;
   done: boolean;
   createdAt: string;
 }
 
-export type NewHomework = Pick<HomeworkItem, "title" | "dueDate"> & Partial<Pick<HomeworkItem, "dueTime" | "notes">>;
-export type HomeworkPatch = Partial<Pick<HomeworkItem, "title" | "dueDate" | "dueTime" | "notes" | "done">>;
+export type NewHomework = Pick<HomeworkItem, "title" | "dueDate"> & Partial<Pick<HomeworkItem, "dueTime" | "notes" | "description">>;
+export type HomeworkPatch = Partial<Pick<HomeworkItem, "title" | "dueDate" | "dueTime" | "notes" | "description" | "done">>;
+
+const MAX_DESCRIPTION = 20_000;
 
 export interface CourseHomework extends HomeworkItem {
   course: string;
 }
 
+const KEY = "homework";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function homeworkPath(courseDir: string): string {
-  return dataPath(courseDir, "homework.json");
-}
 
 function validate(item: Partial<HomeworkItem>) {
   if (item.title !== undefined && !item.title.trim()) throw new Error("Homework needs a title");
@@ -45,12 +46,13 @@ function sortKey(h: HomeworkItem): string {
 }
 
 export async function listHomework(courseDir: string): Promise<HomeworkItem[]> {
-  const items = await readJson<HomeworkItem[]>(homeworkPath(courseDir), []);
+  const items = await courseData(courseDir).read<HomeworkItem[]>(KEY, []);
   return items.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 }
 
-async function save(courseDir: string, items: HomeworkItem[]) {
-  await writeJson(homeworkPath(courseDir), items);
+/** Changes the homework list as one step (see CourseData.update). */
+function change(courseDir: string, fn: (items: HomeworkItem[]) => HomeworkItem[] | void) {
+  return courseData(courseDir).update<HomeworkItem[]>(KEY, [], fn);
 }
 
 export async function addHomework(courseDir: string, input: NewHomework): Promise<HomeworkItem> {
@@ -61,44 +63,55 @@ export async function addHomework(courseDir: string, input: NewHomework): Promis
     dueDate: input.dueDate,
     ...(input.dueTime ? { dueTime: input.dueTime } : {}),
     ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+    ...(input.description?.trim() ? { description: input.description.trim().slice(0, MAX_DESCRIPTION) } : {}),
     done: false,
     createdAt: new Date().toISOString(),
   };
-  const items = await listHomework(courseDir);
-  items.push(item);
-  await save(courseDir, items);
+  await change(courseDir, (items) => [...items, item]);
   return item;
 }
 
 export async function updateHomework(courseDir: string, id: string, patch: HomeworkPatch): Promise<HomeworkItem> {
   validate(patch);
-  const items = await listHomework(courseDir);
-  const item = items.find((h) => h.id === id);
-  if (!item) throw new Error("That homework item no longer exists");
-  if (patch.title !== undefined) item.title = patch.title.trim();
-  if (patch.dueDate !== undefined) item.dueDate = patch.dueDate;
-  if (patch.dueTime !== undefined) {
-    if (patch.dueTime) item.dueTime = patch.dueTime;
-    else delete item.dueTime;
-  }
-  if (patch.notes !== undefined) {
-    if (patch.notes.trim()) item.notes = patch.notes.trim();
-    else delete item.notes;
-  }
-  if (patch.done !== undefined) item.done = patch.done;
-  await save(courseDir, items);
-  return item;
+  let updated: HomeworkItem | undefined;
+  await change(courseDir, (items) => {
+    const item = items.find((h) => h.id === id);
+    if (!item) throw new Error("That homework item no longer exists");
+    if (patch.title !== undefined) item.title = patch.title.trim();
+    if (patch.dueDate !== undefined) item.dueDate = patch.dueDate;
+    if (patch.dueTime !== undefined) {
+      if (patch.dueTime) item.dueTime = patch.dueTime;
+      else delete item.dueTime;
+    }
+    if (patch.notes !== undefined) {
+      if (patch.notes.trim()) item.notes = patch.notes.trim();
+      else delete item.notes;
+    }
+    if (patch.description !== undefined) {
+      if (patch.description.trim()) item.description = patch.description.trim().slice(0, MAX_DESCRIPTION);
+      else delete item.description;
+    }
+    if (patch.done !== undefined) item.done = patch.done;
+    updated = item;
+  });
+  return updated!;
 }
 
 export async function deleteHomework(courseDir: string, id: string): Promise<void> {
-  const items = await listHomework(courseDir);
-  await save(courseDir, items.filter((h) => h.id !== id));
+  await change(courseDir, (items) => items.filter((h) => h.id !== id));
 }
 
-/** All homework across every course, sorted by due date. */
+/**
+ * Calendar items that don't belong to a course (a meeting, an appointment) use
+ * this as their course name. They're saved in the courses folder's own .bella
+ * folder, next to the course folders.
+ */
+export const NO_COURSE = "";
+
+/** All homework across every course, plus items with no course, sorted by due date. */
 export async function listAllHomework(coursesRoot: string): Promise<CourseHomework[]> {
   const courses = await listCourses(coursesRoot);
-  const all: CourseHomework[] = [];
+  const all: CourseHomework[] = (await listHomework(coursesRoot)).map((h) => ({ ...h, course: NO_COURSE }));
   for (const course of courses) {
     for (const h of await listHomework(path.join(coursesRoot, course))) all.push({ ...h, course });
   }

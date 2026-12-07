@@ -1,6 +1,6 @@
 import { nativeImage } from "electron";
 import path from "path";
-import { ImageInput } from "../engine/ask";
+import { ImageInput } from "../engine/claude";
 
 /** Claude works best with images no bigger than about 1568px on the long side. */
 const MAX_IMAGE_EDGE = 1568;

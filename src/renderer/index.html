@@ -13,9 +13,12 @@
       <ul class="nav-list">
         <li id="nav-overview" class="nav-item">Overview</li>
         <li id="nav-calendar" class="nav-item">Calendar</li>
+        <li id="nav-contacts" class="nav-item">Contacts</li>
       </ul>
       <div class="section-label section-row">
-        <span>Courses</span>
+        <button id="courses-toggle" class="section-toggle" aria-expanded="true" title="Show or hide your courses">
+          <span class="chev">▾</span> Courses
+        </button>
         <button id="new-course-btn" class="add-course" title="New course">+</button>
       </div>
       <form id="new-course-form" class="new-course hidden">
@@ -33,28 +36,31 @@
     <!-- One course: files or homework on the left, chat on the right -->
     <div id="course-view" class="course-view">
       <section class="files" id="files-pane">
-        <div class="drop-overlay hidden" id="drop-overlay">Drop PDFs to add them to this course</div>
+        <div class="drop-overlay hidden" id="drop-overlay">Drop files to add them to this course</div>
         <header class="pane-header">
-          <h2 id="files-title">Files</h2>
+          <button id="course-head" class="course-head" title="Course details: colour, description and contacts">
+            <span id="course-dot" class="course-dot hidden"></span>
+            <h2 id="files-title">Files</h2>
+          </button>
           <span id="files-count" class="muted"></span>
         </header>
         <nav class="tabs" id="course-tabs">
-          <button class="tab active" data-tab="files">Files</button>
-          <button class="tab" data-tab="homework">Homework <span id="hw-badge" class="badge hidden"></span></button>
+          <button class="tab" data-tab="files">Files</button>
+          <button class="tab active" data-tab="homework">Homework <span id="hw-badge" class="badge hidden"></span></button>
           <button class="tab" data-tab="grades">Grades</button>
           <button class="tab" data-tab="announcements">Announcements</button>
         </nav>
 
-        <div id="tab-files" class="tab-panel">
+        <div id="tab-files" class="tab-panel hidden">
           <div class="files-toolbar">
-            <button id="add-pdfs" class="text-btn">+ Add PDFs</button>
+            <button id="add-files" class="text-btn">+ Add files</button>
             <button id="paste-shot" class="text-btn" title="Save the screenshot on your clipboard to this course (or press Cmd+V)">Paste screenshot</button>
           </div>
           <ul id="file-list" class="file-list"></ul>
           <div id="files-empty" class="empty hidden"></div>
         </div>
 
-        <div id="tab-homework" class="tab-panel hidden">
+        <div id="tab-homework" class="tab-panel">
           <form id="hw-form" class="hw-form">
             <div class="hw-form-row">
               <input id="hw-title" type="text" placeholder="New homework…" maxlength="200" />
@@ -109,21 +115,57 @@
         </div>
       </section>
 
-      <main class="chat">
+      <!-- Course details: shown in place of the chat when you click the course name -->
+      <section id="details-pane" class="details-pane hidden">
         <header class="pane-header">
-          <h2 id="chat-title">Pick a file to start</h2>
-          <button id="clear-chat" class="text-btn hidden" title="Delete this file's saved conversation">Clear chat</button>
+          <h2 id="details-title">Course details</h2>
+          <button id="details-close" class="icon-btn" title="Back to the chat">×</button>
+        </header>
+        <div id="details-body" class="details-body"></div>
+      </section>
+
+      <main class="chat" id="chat-pane">
+        <header class="pane-header">
+          <h2 id="chat-title">Pick a course to start</h2>
+          <button id="clear-chat" class="text-btn hidden" title="Delete this course's saved conversation">Clear chat</button>
         </header>
         <div id="image-preview" class="image-preview hidden"><img id="image-preview-img" alt="" /></div>
         <div id="messages" class="messages"></div>
+        <div id="focus-chip" class="focus-chip hidden"></div>
         <form id="ask-form" class="ask-form">
-          <textarea id="question" rows="2" placeholder="Ask a question about this file…" disabled></textarea>
+          <textarea id="question" rows="2" placeholder="Ask anything about this course…" disabled></textarea>
           <button id="send" type="submit" disabled>Ask</button>
         </form>
       </main>
     </div>
 
     <!-- Overview: grades, study time and homework for every course -->
+    <!-- One assignment's page: opened with the › on an assignment -->
+    <div id="assignment-view" class="overview-view hidden">
+      <header class="pane-header assignment-header">
+        <button id="assignment-back" class="text-btn" title="Back to where you were">‹ Back</button>
+        <h2 id="assignment-heading">Assignment</h2>
+        <span></span>
+      </header>
+      <div id="assignment-body" class="assignment-body"></div>
+    </div>
+
+    <!-- A folder's study summary: opened with "Open summary" on a folder in Files -->
+    <div id="summary-view" class="overview-view hidden">
+      <header class="pane-header assignment-header">
+        <button id="summary-back" class="text-btn" title="Back to the course">‹ Back</button>
+        <h2 id="summary-heading">Summary</h2>
+        <button id="summary-refresh" class="text-btn" title="Write the summary again from the current files">Refresh</button>
+      </header>
+      <div id="summary-body" class="summary-body"></div>
+    </div>
+
+    <!-- Contacts across every course -->
+    <div id="contacts-view" class="overview-view hidden">
+      <header class="pane-header"><h2>Contacts</h2></header>
+      <div id="contacts-list" class="contacts-list"></div>
+    </div>
+
     <div id="overview-view" class="overview-view hidden">
       <header class="pane-header">
         <h2>Overview</h2>
@@ -185,8 +227,26 @@
         </div>
         <header class="pane-header cal-side-header">
           <h2 id="cal-side-title">Upcoming</h2>
-          <button id="cal-day-close" class="icon-btn hidden" title="Back to upcoming">×</button>
+          <div class="cal-side-actions">
+            <button id="cal-day-add" class="icon-btn" title="Add something due for a course">+</button>
+            <button id="cal-day-close" class="icon-btn hidden" title="Back to upcoming">×</button>
+          </div>
         </header>
+        <form id="cal-add-form" class="hw-form cal-add-form hidden">
+          <input id="cal-add-title" type="text" placeholder="What's due, e.g. Lab 3 report" maxlength="200" />
+          <div class="hw-form-row">
+            <select id="cal-add-course" title="Course"></select>
+          </div>
+          <div class="hw-form-row">
+            <input id="cal-add-date" type="date" title="Due date" />
+            <input id="cal-add-time" type="time" title="Due time (optional)" />
+          </div>
+          <div class="hw-form-row cal-add-actions">
+            <button type="button" id="cal-add-cancel" class="text-btn">Cancel</button>
+            <button type="submit">Add</button>
+          </div>
+          <div id="cal-add-error" class="form-error hidden"></div>
+        </form>
         <div id="upcoming-list" class="upcoming-list"></div>
       </aside>
     </div>

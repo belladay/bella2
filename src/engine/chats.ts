@@ -1,10 +1,9 @@
-import fs from "fs/promises";
-import path from "path";
-import { dataPath, readJson, writeJson } from "./store";
+import { courseData } from "./store";
 
 /**
- * Chat history is saved per PDF at <course>/.bella/chats/<file>.json,
+ * The course chat, saved under the "course-chat" key (.bella/course-chat.json),
  * so it stays with the course folder like the cache and homework.
+ * (Older versions kept one chat per file in .bella/chats/; those are left alone.)
  */
 export interface SavedMessage {
   role: "user" | "bella" | "error";
@@ -12,26 +11,17 @@ export interface SavedMessage {
   at: string;
 }
 
-function chatPath(courseDir: string, fileName: string): string {
-  return dataPath(courseDir, "chats", `${path.basename(fileName)}.json`);
+const KEY = "course-chat";
+
+export function loadCourseChat(courseDir: string): Promise<SavedMessage[]> {
+  return courseData(courseDir).read<SavedMessage[]>(KEY, []);
 }
 
-export async function loadChat(courseDir: string, fileName: string): Promise<SavedMessage[]> {
-  return readJson<SavedMessage[]>(chatPath(courseDir, fileName), []);
-}
-
-export async function appendChat(
-  courseDir: string,
-  fileName: string,
-  messages: Omit<SavedMessage, "at">[]
-): Promise<SavedMessage[]> {
-  const history = await loadChat(courseDir, fileName);
+export function appendCourseChat(courseDir: string, messages: Omit<SavedMessage, "at">[]): Promise<SavedMessage[]> {
   const at = new Date().toISOString();
-  history.push(...messages.map((m) => ({ ...m, at })));
-  await writeJson(chatPath(courseDir, fileName), history);
-  return history;
+  return courseData(courseDir).update<SavedMessage[]>(KEY, [], (history) => [...history, ...messages.map((m) => ({ ...m, at }))]);
 }
 
-export async function clearChat(courseDir: string, fileName: string): Promise<void> {
-  await fs.rm(chatPath(courseDir, fileName), { force: true });
+export function clearCourseChat(courseDir: string): Promise<void> {
+  return courseData(courseDir).remove(KEY);
 }

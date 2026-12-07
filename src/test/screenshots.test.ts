@@ -5,17 +5,18 @@ import os from "os";
 import path from "path";
 import { saveScreenshot } from "../engine/screenshots";
 import { isMaterial, listMaterials } from "../engine/course";
-import { askAboutImage, MessagesClient } from "../engine/ask";
+import { MessagesClient } from "../engine/claude";
+import { askAboutCourse } from "../engine/courseAsk";
 
 test("saves pasted screenshots without overwriting and lists them as material", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bella-shot-"));
   const when = new Date(2026, 11, 5, 22, 10, 31);
   const a = await saveScreenshot(dir, new Uint8Array([1, 2, 3]), when);
   const b = await saveScreenshot(dir, new Uint8Array([4]), when);
-  assert.equal(a, "Screenshot 2026-12-05 at 22.10.31.png");
-  assert.equal(b, "Screenshot 2026-12-05 at 22.10.31 (2).png");
+  assert.equal(a, "Inbox/Screenshot 2026-12-05 at 22.10.31.png");
+  assert.equal(b, "Inbox/Screenshot 2026-12-05 at 22.10.31 (2).png");
   await fs.writeFile(path.join(dir, "notes.pdf"), "x");
-  await fs.writeFile(path.join(dir, "readme.txt"), "x");
+  await fs.writeFile(path.join(dir, "recording.mov"), "x");
   assert.deepEqual((await listMaterials(dir)).slice().sort(), [a, b, "notes.pdf"].sort());
   assert.ok(isMaterial("photo.JPG"));
   await assert.rejects(saveScreenshot(dir, new Uint8Array([])), /empty/);
@@ -31,9 +32,12 @@ test("sends the image and question together for image files", async () => {
       },
     },
   };
-  const answer = await askAboutImage({
+  const answer = await askAboutCourse({
+    courseName: "ECE 8400",
+    docs: [],
+    allFiles: ["Screenshot.png"],
     image: { data: "aGVsbG8=", mediaType: "image/png" },
-    fileName: "Screenshot.png",
+    focusFile: "Screenshot.png",
     question: "What did I get on the midterm?",
     client: fake,
   });

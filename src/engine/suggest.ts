@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL, makeClient, MessagesClient } from "./ask";
+import { DOCUMENT_SAFETY, makeClient, MessagesClient, modelName, replyText } from "./claude";
 
 /**
  * Recommended tasks: Claude reads the syllabus (plus other course PDFs that fit)
@@ -44,6 +44,7 @@ const SYSTEM_PROMPT = [
   '"notes" (optional, one short line such as which document or week it comes from).',
   "If a date has no year, pick the year that puts it in the term around today's date.",
   "Skip tasks that match the student's existing homework list. Order the array by due date, undated last.",
+  DOCUMENT_SAFETY,
 ].join(" ");
 
 /** Picks which documents to send: the syllabus first, then others until the size cap. */
@@ -113,14 +114,11 @@ export async function suggestTasks(input: SuggestInput) {
   if (used.length === 0) throw new Error("No readable text in this course's PDFs yet.");
   const client = input.client ?? makeClient();
   const response = await client.messages.create({
-    model: input.model ?? process.env.BELLA_MODEL ?? DEFAULT_MODEL,
+    model: modelName(input.model),
     max_tokens: 4096,
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: buildSuggestMessage(input, used) }],
   });
-  const reply = response.content
-    .filter((b) => b.type === "text" && b.text)
-    .map((b) => b.text)
-    .join("\n");
+  const reply = replyText(response);
   return { tasks: parseSuggestions(reply), usedFiles: used.map((d) => d.fileName), skippedFiles: skipped };
 }

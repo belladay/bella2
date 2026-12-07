@@ -1,4 +1,4 @@
-import { dataPath, readJson, writeJson } from "./store";
+import { courseData } from "./store";
 
 /**
  * Study time per course, saved at <course>/.bella/study.json as one entry per day:
@@ -22,26 +22,26 @@ export interface StudySummary {
   last7: { date: string; seconds: number }[];
 }
 
-function studyPath(courseDir: string): string {
-  return dataPath(courseDir, "study.json");
-}
+const KEY = "study";
 
 export function isoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export async function loadStudy(courseDir: string): Promise<StudyLog> {
-  const data = await readJson<Partial<StudyLog>>(studyPath(courseDir), {});
+  const data = await courseData(courseDir).read<Partial<StudyLog>>(KEY, {});
   return { days: data.days ?? {} };
 }
 
 export async function addStudy(courseDir: string, date: string, add: Partial<StudyDay>): Promise<void> {
-  const log = await loadStudy(courseDir);
-  const day = log.days[date] ?? { seconds: 0, questions: 0 };
-  day.seconds += Math.max(0, Math.round(add.seconds ?? 0));
-  day.questions += Math.max(0, Math.round(add.questions ?? 0));
-  log.days[date] = day;
-  await writeJson(studyPath(courseDir), log);
+  await courseData(courseDir).update<Partial<StudyLog>>(KEY, {}, (data) => {
+    const log: StudyLog = { days: data.days ?? {} };
+    const day = log.days[date] ?? { seconds: 0, questions: 0 };
+    day.seconds += Math.max(0, Math.round(add.seconds ?? 0));
+    day.questions += Math.max(0, Math.round(add.questions ?? 0));
+    log.days[date] = day;
+    return log;
+  });
 }
 
 export function summarizeStudy(log: StudyLog, today: Date = new Date()): StudySummary {

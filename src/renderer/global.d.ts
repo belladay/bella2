@@ -2,7 +2,10 @@
 interface BellaCourseFile {
   name: string;
   sizeBytes: number;
-  kind: "pdf" | "image";
+  kind: "pdf" | "doc" | "image" | "unreadable";
+  label?: string;
+  warnings?: string[];
+  error?: string;
 }
 
 interface BellaAskResult {
@@ -18,6 +21,7 @@ interface BellaHomework {
   dueDate: string; // YYYY-MM-DD
   dueTime?: string; // HH:MM
   notes?: string;
+  description?: string;
   done: boolean;
   createdAt: string;
   course?: string; // set in the all-courses list
@@ -28,6 +32,15 @@ interface BellaNewHomework {
   dueDate: string;
   dueTime?: string;
   notes?: string;
+  description?: string;
+}
+
+/** One item in a native popup menu (see showMenu). */
+interface BellaMenuItem {
+  id: string;
+  label: string;
+  /** Draw a divider line above this item. */
+  separatorBefore?: boolean;
 }
 
 interface BellaSavedMessage {
@@ -112,7 +125,40 @@ interface BellaSettingsStatus {
   setupDone: boolean;
 }
 
+interface BellaContact {
+  id: string;
+  name: string;
+  role?: string;
+  email?: string;
+  phone?: string;
+  office?: string;
+  officeHours?: string;
+  fromSyllabus?: boolean;
+}
+
+interface BellaCourseDetails {
+  color?: string;
+  description?: string;
+  descriptionFromSyllabus?: boolean;
+  contacts: BellaContact[];
+  filledFrom?: string;
+  /** The syllabus in use (picked or guessed), if any. */
+  syllabus?: string | null;
+}
+
+type BellaContactFields = Partial<Omit<BellaContact, "id" | "fromSyllabus">>;
+
 interface BellaApi {
+  details: {
+    load(course: string): Promise<BellaCourseDetails>;
+    fill(course: string): Promise<{ ok: boolean; details?: BellaCourseDetails; error?: string }>;
+    update(course: string, patch: { color?: string | null; description?: string }): Promise<BellaCourseDetails>;
+    addContact(course: string, input: BellaContactFields & { name: string }): Promise<BellaContact>;
+    updateContact(course: string, id: string, patch: BellaContactFields): Promise<BellaContact>;
+    removeContact(course: string, id: string): Promise<void>;
+    colors(): Promise<Record<string, string>>;
+    allContacts(): Promise<{ course: string; contacts: BellaContact[] }[]>;
+  };
   readGrades(course: string, fileName: string): Promise<{ ok: boolean; rows?: BellaImportRow[]; error?: string }>;
   pasteScreenshot(course: string, png?: Uint8Array): Promise<string>;
   imageDataUrl(course: string, fileName: string): Promise<string | null>;
@@ -120,7 +166,6 @@ interface BellaApi {
   overview(): Promise<BellaOverviewCourse[]>;
   grades: {
     load(course: string): Promise<{ grades: { target?: number; assessments: BellaAssessment[] }; summary: BellaGradeSummary }>;
-    all(): Promise<Record<string, BellaGradeSummary>>;
     add(course: string, input: { name: string; weight: number; score?: number; outOf?: number }): Promise<BellaAssessment>;
     update(
       course: string,
@@ -131,13 +176,18 @@ interface BellaApi {
     setTarget(course: string, target: number | null): Promise<void>;
   };
   createCourse(name: string): Promise<string>;
-  pickPdfs(course: string): Promise<string[]>;
-  importPdfs(course: string, paths: string[]): Promise<string[]>;
+  renameCourse(oldName: string, newName: string): Promise<string>;
+  /** Asks to confirm, then moves the course to the Trash. True if it was trashed. */
+  trashCourse(course: string): Promise<boolean>;
+  /** Shows the native course menu; resolves with the choice. */
+  courseMenu(course: string): Promise<"rename" | "trash" | null>;
+  pickFiles(course: string): Promise<string[]>;
+  importFiles(course: string, paths: string[]): Promise<string[]>;
   openFile(course: string, fileName: string): Promise<void>;
   trashFile(course: string, fileName: string): Promise<void>;
   pathForFile(file: File): string;
-  courseInfo(course: string): Promise<{ syllabus?: string }>;
-  setSyllabus(course: string, fileName: string | null): Promise<{ syllabus?: string }>;
+  courseInfo(course: string): Promise<{ syllabus?: string; syllabusGuessed?: boolean }>;
+  setSyllabus(course: string, fileName: string | null): Promise<{ syllabus?: string; syllabusGuessed?: boolean }>;
   suggestTasks(course: string): Promise<BellaSuggestResult>;
   announcements: {
     list(course: string): Promise<BellaAnnouncement[]>;
@@ -154,8 +204,8 @@ interface BellaApi {
     finishSetup(): Promise<void>;
   };
   chat: {
-    load(course: string, fileName: string): Promise<BellaSavedMessage[]>;
-    clear(course: string, fileName: string): Promise<void>;
+    load(course: string): Promise<BellaSavedMessage[]>;
+    clear(course: string): Promise<void>;
   };
   homework: {
     list(course: string): Promise<BellaHomework[]>;
@@ -167,9 +217,23 @@ interface BellaApi {
   getCoursesRoot(): Promise<string>;
   listCourses(): Promise<string[]>;
   listFiles(course: string): Promise<BellaCourseFile[]>;
-  ask(course: string, fileName: string, question: string): Promise<BellaAskResult>;
+  /** Asks about the whole course; focusFile is the file the student has open, if any. */
+  ask(course: string, question: string, focusFile: string | null): Promise<BellaAskResult>;
   openCoursesFolder(): Promise<void>;
   onLibraryChanged(callback: (course: string | null) => void): void;
+  /** Shows a native popup menu at the mouse; resolves with the picked item's id, or null. */
+  showMenu(items: BellaMenuItem[]): Promise<string | null>;
+  /** Native "Are you sure?" box; resolves true if confirmed. */
+  confirm(opts: { message: string; detail?: string; confirmLabel?: string }): Promise<boolean>;
+  /** A study summary of everything in a folder; reuses the saved one unless refresh is true. */
+  folderSummary(
+    course: string,
+    folder: string,
+    refresh?: boolean
+  ): Promise<{ ok: boolean; summary?: string; at?: string; stale?: boolean; fileCount?: number; error?: string }>;
+  /** Puts the last batch of auto-sorted files back in the Inbox; returns how many. */
+  undoOrganize(course: string): Promise<number>;
+  onOrganized(callback: (info: { course: string; count: number }) => void): void;
 }
 
 interface Window {

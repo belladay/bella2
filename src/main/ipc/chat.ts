@@ -3,28 +3,43 @@ import { AskResult, IPC } from "../../shared/types";
 import { courseDir } from "../config";
 import { loadImageForClaude } from "../images";
 import { failure, IpcContext } from "./context";
-import { isImage, resolveMaterial } from "../../engine/course";
+import { isImage, listCourseFiles, resolveMaterial } from "../../engine/course";
+import { isDocument } from "../../engine/extract";
 import { getDocumentText } from "../../engine/cache";
-import { askAboutDocument, askAboutImage } from "../../engine/ask";
-import { appendChat, clearChat, loadChat } from "../../engine/chats";
+import { askAboutCourse, CourseDoc, HISTORY_TURNS } from "../../engine/courseAsk";
+import { appendCourseChat, clearCourseChat, loadCourseChat } from "../../engine/chats";
 
-/** Asking about one file, and that file's saved chat history. */
+/** The course chat: every question searches all of the course's files. */
 export function registerChatIpc(ctx: IpcContext) {
   ipcMain.handle(
     IPC.ask,
-    async (_e, course: string, fileName: string, question: string): Promise<AskResult> => {
+    async (_e, course: string, question: string, focusFile: string | null): Promise<AskResult> => {
       const dir = courseDir(course);
       let result: AskResult;
       try {
-        if (isImage(fileName)) {
-          const image = loadImageForClaude(resolveMaterial(dir, fileName));
-          const answer = await askAboutImage({ image, fileName, question });
-          result = { ok: true, answer };
-        } else {
-          const { text, fromCache } = await getDocumentText(dir, fileName);
-          const answer = await askAboutDocument({ documentText: text, fileName, question });
-          result = { ok: true, answer, fromCache };
+        const { readable, unreadable } = await listCourseFiles(dir);
+        const docs: CourseDoc[] = [];
+        for (const fileName of readable.filter(isDocument)) {
+          // A file that can't be read is already flagged in the Files list; skip it here.
+          const doc = await getDocumentText(dir, fileName).catch(() => null);
+          if (doc) docs.push({ fileName, text: doc.text });
         }
+        const focus = focusFile && readable.includes(focusFile) ? focusFile : null;
+        const image = focus && isImage(focus) ? loadImageForClaude(resolveMaterial(dir, focus)) : undefined;
+        const history = (await loadCourseChat(dir))
+          .filter((m): m is typeof m & { role: "user" | "bella" } => m.role !== "error")
+          .slice(-HISTORY_TURNS)
+          .map((m) => ({ role: m.role, text: m.text }));
+        const answer = await askAboutCourse({
+          courseName: course,
+          docs,
+          allFiles: [...readable, ...unreadable],
+          question,
+          history,
+          focusFile: focus,
+          image,
+        });
+        result = { ok: true, answer };
         ctx.tracker.recordQuestion(course);
       } catch (err) {
         result = failure(err);
@@ -32,7 +47,7 @@ export function registerChatIpc(ctx: IpcContext) {
       // Save answered questions so they're there next time the app opens.
       // Errors (like a missing key) are shown but not saved.
       if (result.ok) {
-        await appendChat(dir, fileName, [
+        await appendCourseChat(dir, [
           { role: "user", text: question },
           { role: "bella", text: result.answer || "" },
         ]).catch((err) => console.warn("Could not save chat:", err));
@@ -41,6 +56,6 @@ export function registerChatIpc(ctx: IpcContext) {
     }
   );
 
-  ipcMain.handle(IPC.chatLoad, (_e, course: string, fileName: string) => loadChat(courseDir(course), fileName));
-  ipcMain.handle(IPC.chatClear, (_e, course: string, fileName: string) => clearChat(courseDir(course), fileName));
+  ipcMain.handle(IPC.chatLoad, (_e, course: string) => loadCourseChat(courseDir(course)));
+  ipcMain.handle(IPC.chatClear, (_e, course: string) => clearCourseChat(courseDir(course)));
 }

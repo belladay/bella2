@@ -1,7 +1,5 @@
-import path from "path";
 import crypto from "crypto";
-import { dataPath, readJson, writeJson } from "./store";
-import { listCourses } from "./course";
+import { courseData } from "./store";
 
 /**
  * Grades for one course, saved at <course>/.bella/grades.json.
@@ -44,9 +42,7 @@ export interface GradeSummary {
   target?: number;
 }
 
-function gradesPath(courseDir: string): string {
-  return dataPath(courseDir, "grades.json");
-}
+const KEY = "grades";
 
 const isMarked = (a: Assessment) => typeof a.score === "number" && typeof a.outOf === "number" && a.outOf > 0;
 
@@ -72,13 +68,19 @@ export function summarize(grades: CourseGrades): GradeSummary {
   return { current, earned, gradedWeight, totalWeight, remainingWeight, neededForTarget, target: grades.target };
 }
 
+const withDefaults = (data: Partial<CourseGrades>): CourseGrades => ({ ...data, assessments: data.assessments ?? [] });
+
 export async function loadGrades(courseDir: string): Promise<CourseGrades> {
-  const data = await readJson<Partial<CourseGrades>>(gradesPath(courseDir), {});
-  return { ...data, assessments: data.assessments ?? [] };
+  return withDefaults(await courseData(courseDir).read<Partial<CourseGrades>>(KEY, {}));
 }
 
-async function save(courseDir: string, grades: CourseGrades) {
-  await writeJson(gradesPath(courseDir), grades);
+/** Changes a course's grades as one step (see CourseData.update). */
+async function change(courseDir: string, fn: (grades: CourseGrades) => void) {
+  await courseData(courseDir).update<Partial<CourseGrades>>(KEY, {}, (data) => {
+    const grades = withDefaults(data);
+    fn(grades);
+    return grades;
+  });
 }
 
 function checkNumbers(a: { weight?: number; score?: number | null; outOf?: number | null }) {
@@ -103,60 +105,53 @@ export async function addAssessment(courseDir: string, input: NewAssessment): Pr
     a.outOf = input.outOf ?? 100;
   }
   if (input.feedback?.trim()) a.feedback = input.feedback.trim();
-  const grades = await loadGrades(courseDir);
-  grades.assessments.push(a);
-  await save(courseDir, grades);
+  await change(courseDir, (grades) => {
+    grades.assessments.push(a);
+  });
   return a;
 }
 
 export async function updateAssessment(courseDir: string, id: string, patch: AssessmentPatch): Promise<Assessment> {
   checkNumbers(patch);
-  const grades = await loadGrades(courseDir);
-  const a = grades.assessments.find((x) => x.id === id);
-  if (!a) throw new Error("That assessment no longer exists");
-  if (patch.name !== undefined) {
-    if (!patch.name.trim()) throw new Error("Give the assessment a name");
-    a.name = patch.name.trim();
-  }
-  if (patch.weight !== undefined) a.weight = patch.weight;
-  if (patch.score === null) {
-    delete a.score;
-    delete a.outOf;
-  } else if (patch.score !== undefined) {
-    a.score = patch.score;
-    a.outOf = patch.outOf ?? a.outOf ?? 100;
-  } else if (patch.outOf) {
-    a.outOf = patch.outOf;
-  }
-  if (patch.feedback !== undefined) {
-    if (patch.feedback.trim()) a.feedback = patch.feedback.trim();
-    else delete a.feedback;
-  }
-  await save(courseDir, grades);
-  return a;
+  let updated: Assessment | undefined;
+  await change(courseDir, (grades) => {
+    const a = grades.assessments.find((x) => x.id === id);
+    if (!a) throw new Error("That assessment no longer exists");
+    if (patch.name !== undefined) {
+      if (!patch.name.trim()) throw new Error("Give the assessment a name");
+      a.name = patch.name.trim();
+    }
+    if (patch.weight !== undefined) a.weight = patch.weight;
+    if (patch.score === null) {
+      delete a.score;
+      delete a.outOf;
+    } else if (patch.score !== undefined) {
+      a.score = patch.score;
+      a.outOf = patch.outOf ?? a.outOf ?? 100;
+    } else if (patch.outOf) {
+      a.outOf = patch.outOf;
+    }
+    if (patch.feedback !== undefined) {
+      if (patch.feedback.trim()) a.feedback = patch.feedback.trim();
+      else delete a.feedback;
+    }
+    updated = a;
+  });
+  return updated!;
 }
 
 export async function deleteAssessment(courseDir: string, id: string): Promise<void> {
-  const grades = await loadGrades(courseDir);
-  grades.assessments = grades.assessments.filter((a) => a.id !== id);
-  await save(courseDir, grades);
+  await change(courseDir, (grades) => {
+    grades.assessments = grades.assessments.filter((a) => a.id !== id);
+  });
 }
 
 export async function setTarget(courseDir: string, target: number | null): Promise<void> {
   if (target !== null && (!Number.isFinite(target) || target < 0 || target > 100)) {
     throw new Error("Target must be between 0 and 100");
   }
-  const grades = await loadGrades(courseDir);
-  if (target === null) delete grades.target;
-  else grades.target = target;
-  await save(courseDir, grades);
-}
-
-/** Grade summary for every course, for the overview page. */
-export async function allGradeSummaries(coursesRoot: string): Promise<Record<string, GradeSummary>> {
-  const out: Record<string, GradeSummary> = {};
-  for (const course of await listCourses(coursesRoot)) {
-    out[course] = summarize(await loadGrades(path.join(coursesRoot, course)));
-  }
-  return out;
+  await change(courseDir, (grades) => {
+    if (target === null) delete grades.target;
+    else grades.target = target;
+  });
 }

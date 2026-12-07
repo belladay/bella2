@@ -1,6 +1,6 @@
 import path from "path";
 import crypto from "crypto";
-import { dataPath, readJson, writeJson } from "./store";
+import { courseData } from "./store";
 import { listCourses } from "./course";
 
 /** Announcements you post yourself, saved at <course>/.bella/announcements.json. */
@@ -16,8 +16,11 @@ export interface CourseAnnouncement extends Announcement {
   course: string;
 }
 
-function filePath(courseDir: string): string {
-  return dataPath(courseDir, "announcements.json");
+const KEY = "announcements";
+
+/** Changes the announcement list as one step (see CourseData.update). */
+function change(courseDir: string, fn: (items: Announcement[]) => Announcement[] | void) {
+  return courseData(courseDir).update<Announcement[]>(KEY, [], fn);
 }
 
 /** Pinned first, then newest first. */
@@ -27,13 +30,10 @@ function order(a: Announcement, b: Announcement): number {
 }
 
 export async function listAnnouncements(courseDir: string): Promise<Announcement[]> {
-  const items = await readJson<Announcement[]>(filePath(courseDir), []);
+  const items = await courseData(courseDir).read<Announcement[]>(KEY, []);
   return items.sort(order);
 }
 
-async function save(courseDir: string, items: Announcement[]) {
-  await writeJson(filePath(courseDir), items);
-}
 
 export async function addAnnouncement(courseDir: string, input: { title: string; body?: string }): Promise<Announcement> {
   const title = input.title?.trim();
@@ -45,23 +45,20 @@ export async function addAnnouncement(courseDir: string, input: { title: string;
     pinned: false,
     createdAt: new Date().toISOString(),
   };
-  const items = await listAnnouncements(courseDir);
-  items.push(item);
-  await save(courseDir, items);
+  await change(courseDir, (items) => [...items, item]);
   return item;
 }
 
 export async function setAnnouncementPinned(courseDir: string, id: string, pinned: boolean): Promise<void> {
-  const items = await listAnnouncements(courseDir);
-  const item = items.find((a) => a.id === id);
-  if (!item) throw new Error("That announcement no longer exists");
-  item.pinned = pinned;
-  await save(courseDir, items);
+  await change(courseDir, (items) => {
+    const item = items.find((a) => a.id === id);
+    if (!item) throw new Error("That announcement no longer exists");
+    item.pinned = pinned;
+  });
 }
 
 export async function deleteAnnouncement(courseDir: string, id: string): Promise<void> {
-  const items = await listAnnouncements(courseDir);
-  await save(courseDir, items.filter((a) => a.id !== id));
+  await change(courseDir, (items) => items.filter((a) => a.id !== id));
 }
 
 /** Most recent announcements across all courses (pinned first). */

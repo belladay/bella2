@@ -5,37 +5,78 @@ import { CourseFile, IPC } from "../../shared/types";
 import { courseDir } from "../config";
 import { imagePreviewDataUrl, toPng } from "../images";
 import { IpcContext } from "./context";
-import { importPdfs, isImage, listMaterials, resolveMaterial } from "../../engine/course";
+import { importFiles, isImage, listCourseFiles, resolveMaterial } from "../../engine/course";
+import { documentLabel, readableExtensions } from "../../engine/extract";
+import { getDocumentText, loadFlags } from "../../engine/cache";
 import { saveScreenshot } from "../../engine/screenshots";
+import { undoLastOrganize } from "../../engine/organize";
+import { afterMoves } from "../organizer";
 
-/** Course files: listing, adding PDFs, opening, trashing, previews and pasted screenshots. */
+/**
+ * Reads (and scans) a course's documents in the background so their text is ready
+ * and any warnings show up in the Files list without asking about each file first.
+ * Tells the window to refresh if anything new was found. One run per course at a time.
+ */
+const warming = new Set<string>();
+async function warmUp(course: string, dir: string, docs: string[], ctx: IpcContext) {
+  if (warming.has(dir)) return;
+  warming.add(dir);
+  let changed = false;
+  try {
+    for (const name of docs) {
+      try {
+        if (!(await getDocumentText(dir, name)).fromCache) changed = true;
+      } catch {
+        changed = true; // now flagged as unreadable; it's skipped next time
+      }
+    }
+  } finally {
+    warming.delete(dir);
+  }
+  if (changed) ctx.getWindow()?.webContents.send(IPC.libraryChanged, course);
+}
+
+/** Course files: listing, adding files, opening, trashing, previews and pasted screenshots. */
 export function registerFileIpc(ctx: IpcContext) {
   ipcMain.handle(IPC.listFiles, async (_e, course: string): Promise<CourseFile[]> => {
     const dir = courseDir(course);
-    const names = await listMaterials(dir);
-    return Promise.all(
-      names.map(async (name) => ({
-        name,
-        sizeBytes: (await fs.stat(path.join(dir, name))).size,
-        kind: isImage(name) ? ("image" as const) : ("pdf" as const),
-      }))
-    );
+    const [{ readable, unreadable }, flags] = await Promise.all([listCourseFiles(dir), loadFlags(dir)]);
+    const size = async (name: string) => (await fs.stat(path.join(dir, name)).catch(() => null))?.size ?? 0;
+    const files = await Promise.all([
+      ...readable.map(async (name): Promise<CourseFile> => {
+        const flag = flags[name];
+        const label = documentLabel(name);
+        return {
+          name,
+          sizeBytes: await size(name),
+          kind: isImage(name) ? "image" : name.toLowerCase().endsWith(".pdf") ? "pdf" : "doc",
+          ...(label ? { label } : {}),
+          ...(flag?.warnings?.length ? { warnings: flag.warnings.map((w) => w.line) } : {}),
+          ...(flag?.error ? { error: flag.error } : {}),
+        };
+      }),
+      ...unreadable.map(async (name): Promise<CourseFile> => ({ name, sizeBytes: await size(name), kind: "unreadable" })),
+    ]);
+    const folder = (n: string) => (n.includes("/") ? n.slice(0, n.lastIndexOf("/")) : "");
+    files.sort((a, b) => folder(a.name).localeCompare(folder(b.name)) || a.name.localeCompare(b.name));
+    void warmUp(course, dir, readable.filter((n) => !isImage(n) && !flags[n]?.error), ctx);
+    return files;
   });
 
-  ipcMain.handle(IPC.pickPdfs, async (_e, course: string) => {
+  ipcMain.handle(IPC.pickFiles, async (_e, course: string) => {
     const dir = courseDir(course);
     const opts: Electron.OpenDialogOptions = {
-      title: `Add PDFs to ${course}`,
+      title: `Add files to ${course}`,
       properties: ["openFile", "multiSelections"],
-      filters: [{ name: "PDF", extensions: ["pdf"] }],
+      filters: [{ name: "Course files", extensions: readableExtensions() }],
     };
     const win = ctx.getWindow();
     const picked = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     if (picked.canceled) return [];
-    return importPdfs(dir, picked.filePaths);
+    return importFiles(dir, picked.filePaths);
   });
 
-  ipcMain.handle(IPC.importPdfs, (_e, course: string, paths: string[]) => importPdfs(courseDir(course), paths));
+  ipcMain.handle(IPC.importFiles, (_e, course: string, paths: string[]) => importFiles(courseDir(course), paths));
 
   ipcMain.handle(IPC.openFile, async (_e, course: string, fileName: string) => {
     const err = await shell.openPath(resolveMaterial(courseDir(course), fileName));
@@ -45,6 +86,14 @@ export function registerFileIpc(ctx: IpcContext) {
   // Moves the file to the system Trash so it can be recovered.
   ipcMain.handle(IPC.trashFile, async (_e, course: string, fileName: string) => {
     await shell.trashItem(resolveMaterial(courseDir(course), fileName));
+  });
+
+  // Puts the last batch of auto-sorted files back in the Inbox.
+  ipcMain.handle(IPC.undoOrganize, async (_e, course: string) => {
+    const dir = courseDir(course);
+    const moves = await undoLastOrganize(dir);
+    await afterMoves(dir, moves);
+    return moves.length;
   });
 
   ipcMain.handle(IPC.imageDataUrl, (_e, course: string, fileName: string) =>

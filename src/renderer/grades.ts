@@ -1,6 +1,6 @@
 // Grades tab: summary, target, assessment list and editor.
 import { state } from "./state.js";
-import { $, cleanError, el, pct, toast } from "./ui.js";
+import { $, cleanError, confirmDelete, el, pct, toast } from "./ui.js";
 import { tip } from "./tips.js";
 
 export async function loadGrades() {
@@ -138,11 +138,7 @@ function assessmentEditor(a: BellaAssessment, course: string) {
   const del = el("button", "text-btn danger", "Delete");
   del.type = "button";
   del.addEventListener("click", async () => {
-    if (!del.classList.contains("confirm")) {
-      del.classList.add("confirm");
-      del.textContent = "Confirm delete";
-      return;
-    }
+    if (!(await confirmDelete(`"${a.name}"`, "Its mark, weight and feedback will be removed."))) return;
     await window.bella.grades.remove(course, a.id);
     state.openAssessment = null;
     await loadGrades();

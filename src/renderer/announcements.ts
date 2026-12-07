@@ -1,6 +1,6 @@
 // Announcements tab and announcement cards.
 import { state } from "./state.js";
-import { $, cleanError, courseColor, el } from "./ui.js";
+import { $, cleanError, confirmDelete, courseColor, el } from "./ui.js";
 
 function formatPosted(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -25,6 +25,7 @@ export function announcementCard(a: BellaAnnouncement, course: string, opts: { c
     });
     const del = el("button", "ann-btn danger", "Delete");
     del.addEventListener("click", async () => {
+      if (!(await confirmDelete(`the announcement "${a.title}"`))) return;
       await window.bella.announcements.remove(course, a.id);
       await loadAnnouncements();
     });

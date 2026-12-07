@@ -9,6 +9,7 @@ import { addStudy } from "../engine/study";
 import { registerIpc } from "./ipc";
 import { initSettings } from "./settings";
 import { watchCourses } from "./watcher";
+import { createOrganizer } from "./organizer";
 import type { FSWatcher } from "chokidar";
 import { StudyTracker } from "./tracker";
 
@@ -34,7 +35,7 @@ function createWindow() {
     minWidth: 860,
     minHeight: 520,
     title: "Bella 2",
-    backgroundColor: "#e9e0cc",
+    backgroundColor: "#f4efe4",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -48,13 +49,24 @@ function createWindow() {
 
 /** Watches the current courses folder; restarted when the user picks a new one. */
 let watcher: FSWatcher | null = null;
+
+/** Sorts files dropped in each course's Inbox; tells the window what moved. */
+const organizer = createOrganizer({
+  onMoved: (course, moves) => {
+    mainWindow?.webContents.send(IPC.organized, { course, count: moves.length });
+    mainWindow?.webContents.send(IPC.libraryChanged, course);
+  },
+});
 async function watchCurrentRoot() {
   await watcher?.close();
   const root = getCoursesRoot();
   await fs.mkdir(root, { recursive: true });
-  watcher = watchCourses(root, (course) => {
-    mainWindow?.webContents.send(IPC.libraryChanged, course);
-  });
+  watcher = watchCourses(
+    root,
+    (course) => mainWindow?.webContents.send(IPC.libraryChanged, course),
+    (course) => organizer.schedule(course)
+  );
+  void organizer.scheduleAll();
 }
 
 app.whenReady().then(async () => {
@@ -62,6 +74,7 @@ app.whenReady().then(async () => {
   registerIpc({
     getWindow: () => mainWindow,
     tracker,
+    organizeAll: () => void organizer.scheduleAll(),
     coursesRootChanged: () => {
       tracker.setCourse(null);
       void watchCurrentRoot().then(() => mainWindow?.webContents.send(IPC.libraryChanged, null));

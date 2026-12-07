@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL, imageBlock, ImageInput, makeClient, MessagesClient } from "./ask";
+import { DOCUMENT_SAFETY, imageBlock, ImageInput, makeClient, MessagesClient, modelName, replyText } from "./claude";
 import { Assessment } from "./grades";
 
 /**
@@ -33,6 +33,7 @@ const SYSTEM_PROMPT = [
   'e.g. a "Weight Achieved" of 21.25 / 25 means weight 25), and',
   '"feedback" (any comment text shown for that item).',
   "Skip category headers, totals and final-grade rows. Skip items with no mark yet unless a weight is shown.",
+  DOCUMENT_SAFETY,
 ].join(" ");
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -90,16 +91,13 @@ export async function readGradesFromImage(input: {
 }): Promise<ImportRow[]> {
   const client = input.client ?? makeClient();
   const response = await client.messages.create({
-    model: input.model ?? process.env.BELLA_MODEL ?? DEFAULT_MODEL,
+    model: modelName(input.model),
     max_tokens: 4096,
     system: SYSTEM_PROMPT,
     messages: [
       { role: "user", content: [imageBlock(input.image), { type: "text", text: "List the grade items in this screenshot." }] },
     ],
   });
-  const reply = response.content
-    .filter((b) => b.type === "text" && b.text)
-    .map((b) => b.text)
-    .join("\n");
+  const reply = replyText(response);
   return planImport(input.existing, parseImportedGrades(reply));
 }

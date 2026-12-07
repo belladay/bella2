@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
-import { addHomework, deleteHomework, listAllHomework, listHomework, updateHomework } from "../engine/homework";
+import { addHomework, deleteHomework, listAllHomework, listHomework, NO_COURSE, updateHomework } from "../engine/homework";
 
 async function tempRoot(): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "bella-hw-"));
@@ -42,4 +42,13 @@ test("lists homework across all courses by due date", async () => {
   await addHomework(path.join(root, "Chemistry"), { title: "Quiz", dueDate: "2027-02-01" });
   const all = await listAllHomework(root);
   assert.deepEqual(all.map((h) => `${h.course}: ${h.title}`), ["Chemistry: Quiz", "Physics: Midterm"]);
+});
+
+test("keeps calendar items with no course next to the course folders", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "bella-nocourse-"));
+  await fs.mkdir(path.join(root, "ECE 8400"));
+  await addHomework(path.join(root, "ECE 8400"), { title: "PS4", dueDate: "2026-12-10" });
+  await addHomework(root, { title: "Dentist", dueDate: "2026-12-09", dueTime: "15:00" });
+  const all = await listAllHomework(root);
+  assert.deepEqual(all.map((h) => [h.course, h.title]), [[NO_COURSE, "Dentist"], ["ECE 8400", "PS4"]]);
 });

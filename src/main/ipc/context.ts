@@ -7,6 +7,8 @@ export interface IpcContext {
   tracker: StudyTracker;
   /** Call after the courses folder changes, so the watcher and window follow it. */
   coursesRootChanged(): void;
+  /** Look for unsorted files in every course's Inbox (e.g. after an API key is added). */
+  organizeAll(): void;
 }
 
 /**

@@ -2,7 +2,7 @@ import { ipcMain } from "electron";
 import { IPC, SuggestResult } from "../../shared/types";
 import { courseDir } from "../config";
 import { failure } from "./context";
-import { listPdfs } from "../../engine/course";
+import { listDocuments } from "../../engine/course";
 import { getCourseInfo } from "../../engine/courseInfo";
 import { getDocumentText } from "../../engine/cache";
 import { listHomework } from "../../engine/homework";
@@ -14,12 +14,17 @@ export function registerSuggestIpc() {
   ipcMain.handle(IPC.suggestTasks, async (_e, course: string): Promise<SuggestResult> => {
     try {
       const dir = courseDir(course);
-      const [info, pdfs, homework] = await Promise.all([getCourseInfo(dir), listPdfs(dir), listHomework(dir)]);
-      if (pdfs.length === 0) throw new Error("Add some PDFs to this course first.");
+      const [info, files, homework] = await Promise.all([getCourseInfo(dir), listDocuments(dir), listHomework(dir)]);
+      if (files.length === 0) throw new Error("Add some course files (PDFs, slides, notes...) first.");
       const docs: SourceDoc[] = [];
-      for (const fileName of pdfs) {
-        const { text } = await getDocumentText(dir, fileName);
-        docs.push({ fileName, text, isSyllabus: fileName === info.syllabus });
+      const unreadable: string[] = [];
+      for (const fileName of files) {
+        try {
+          const { text } = await getDocumentText(dir, fileName);
+          docs.push({ fileName, text, isSyllabus: fileName === info.syllabus });
+        } catch {
+          unreadable.push(fileName); // one damaged file shouldn't stop the rest
+        }
       }
       const result = await suggestTasks({
         courseName: course,
@@ -27,7 +32,7 @@ export function registerSuggestIpc() {
         existingTitles: homework.map((h) => h.title),
         today: isoDate(new Date()),
       });
-      return { ok: true, ...result };
+      return { ok: true, ...result, skippedFiles: [...result.skippedFiles, ...unreadable] };
     } catch (err) {
       return failure(err);
     }

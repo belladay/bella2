@@ -1,7 +1,15 @@
 export interface CourseFile {
+  /** Path inside the course folder, e.g. "Lectures/week1.pdf". */
   name: string;
   sizeBytes: number;
-  kind: "pdf" | "image";
+  /** "doc" is any non-PDF document Bella can read; "unreadable" is a file type it can't. */
+  kind: "pdf" | "doc" | "image" | "unreadable";
+  /** Short type tag for non-PDF documents, e.g. "Word", "Slides". */
+  label?: string;
+  /** Suspicious lines found by the prompt-injection scan. */
+  warnings?: string[];
+  /** Why a readable-looking file couldn't be read (damaged, password-protected...). */
+  error?: string;
 }
 
 export interface AskResult {
@@ -42,12 +50,14 @@ export const IPC = {
   setSyllabus: "bella:set-syllabus",
   suggestTasks: "bella:suggest-tasks",
   createCourse: "bella:create-course",
-  pickPdfs: "bella:pick-pdfs",
-  importPdfs: "bella:import-pdfs",
+  renameCourse: "bella:rename-course",
+  trashCourse: "bella:trash-course",
+  courseMenu: "bella:course-menu",
+  pickFiles: "bella:pick-files",
+  importFiles: "bella:import-files",
   openFile: "bella:open-file",
   trashFile: "bella:trash-file",
   gradesLoad: "bella:grades-load",
-  gradesAll: "bella:grades-all",
   gradesAdd: "bella:grades-add",
   gradesUpdate: "bella:grades-update",
   gradesDelete: "bella:grades-delete",
@@ -61,4 +71,17 @@ export const IPC = {
   saveKey: "bella:save-key",
   chooseCoursesDir: "bella:choose-courses-dir",
   finishSetup: "bella:finish-setup",
+  courseDetails: "bella:course-details",
+  fillDetails: "bella:fill-details",
+  updateDetails: "bella:update-details",
+  contactAdd: "bella:contact-add",
+  contactUpdate: "bella:contact-update",
+  contactDelete: "bella:contact-delete",
+  courseColors: "bella:course-colors",
+  allContacts: "bella:all-contacts",
+  undoOrganize: "bella:undo-organize",
+  showMenu: "bella:show-menu",
+  confirm: "bella:confirm",
+  folderSummary: "bella:folder-summary",
+  organized: "bella:organized",
 } as const;

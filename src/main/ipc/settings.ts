@@ -7,7 +7,11 @@ import { finishSetup, saveApiKey, saveCoursesDir, settingsStatus } from "../sett
 /** App settings: the API key, the courses folder, and first-run setup. */
 export function registerSettingsIpc(ctx: IpcContext) {
   ipcMain.handle(IPC.settingsStatus, () => settingsStatus());
-  ipcMain.handle(IPC.saveKey, (_e, key: string | null) => saveApiKey(key));
+  ipcMain.handle(IPC.saveKey, async (_e, key: string | null) => {
+    const status = await saveApiKey(key);
+    if (status.source) ctx.organizeAll(); // files may have been waiting in an Inbox for a key
+    return status;
+  });
   ipcMain.handle(IPC.finishSetup, () => finishSetup());
 
   // Lets the user pick (or create) the folder that holds their courses.

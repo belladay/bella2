@@ -56,8 +56,6 @@ const page = keyForm("key", renderKey);
 function renderKey(s: BellaKeyStatus) {
   showKeyStatus(keyStatusEl, s);
   remove.classList.toggle("hidden", s.source !== "saved");
-  remove.classList.remove("confirm");
-  remove.textContent = "Remove saved key";
 }
 
 export async function loadSettings() {
@@ -68,13 +66,13 @@ export async function loadSettings() {
   page.input.focus();
 }
 
-// Two clicks to remove: the first turns the button into "Confirm".
 remove.addEventListener("click", async () => {
-  if (!remove.classList.contains("confirm")) {
-    remove.classList.add("confirm");
-    remove.textContent = "Confirm remove";
-    return;
-  }
+  const ok = await window.bella.confirm({
+    message: "Are you sure you want to remove your saved API key?",
+    detail: "Bella won't be able to answer questions until you add a key again.",
+    confirmLabel: "Remove key",
+  });
+  if (!ok) return;
   renderKey(await window.bella.settings.saveKey(null));
 });
 

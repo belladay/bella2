@@ -1,10 +1,9 @@
 import test from "node:test";
-import assert from "node:assert/strict";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import { watchCourses } from "../main/watcher";
-import { CACHE_DIR_NAME } from "../engine/cache";
+import { DATA_DIR_NAME } from "../engine/store";
 
 const SAMPLE = path.join(__dirname, "..", "..", "samples", "ECE-1000", "lecture-03-flip-flops.pdf");
 
@@ -32,7 +31,7 @@ test("picks up a dropped PDF, caches it, and notices a new course", async () => 
     await waitFor(async () => events.includes("Physics"));
     // The text gets extracted in the background without anyone asking.
     await waitFor(async () => {
-      await fs.access(path.join(root, "Physics", CACHE_DIR_NAME, "week1.pdf.json"));
+      await fs.access(path.join(root, "Physics", DATA_DIR_NAME, "week1.pdf.json"));
       return true;
     });
 
@@ -44,7 +43,7 @@ test("picks up a dropped PDF, caches it, and notices a new course", async () => 
     await waitFor(async () => events.includes("Physics"));
     await waitFor(async () => {
       try {
-        await fs.access(path.join(root, "Physics", CACHE_DIR_NAME, "week1.pdf.json"));
+        await fs.access(path.join(root, "Physics", DATA_DIR_NAME, "week1.pdf.json"));
         return false;
       } catch {
         return true;

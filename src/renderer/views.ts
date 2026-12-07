@@ -6,6 +6,7 @@ import { hwTitle } from "./homework.js";
 import { loadOverview } from "./overview.js";
 import { loadCalendar } from "./calendar.js";
 import { loadSettings } from "./settings.js";
+import { loadContacts } from "./contacts.js";
 
 const courseView = $<HTMLDivElement>("course-view");
 const calendarView = $<HTMLDivElement>("calendar-view");
@@ -13,6 +14,10 @@ const navCalendar = $<HTMLLIElement>("nav-calendar");
 const navOverview = $<HTMLLIElement>("nav-overview");
 const overviewView = $<HTMLDivElement>("overview-view");
 const settingsView = $<HTMLDivElement>("settings-view");
+const contactsView = $<HTMLDivElement>("contacts-view");
+const navContacts = $<HTMLLIElement>("nav-contacts");
+const assignmentView = $<HTMLDivElement>("assignment-view");
+const summaryView = $<HTMLDivElement>("summary-view");
 
 export function showView(view: View) {
   state.view = view;
@@ -22,6 +27,10 @@ export function showView(view: View) {
   overviewView.classList.toggle("hidden", view !== "overview");
   navOverview.classList.toggle("active", view === "overview");
   settingsView.classList.toggle("hidden", view !== "settings");
+  contactsView.classList.toggle("hidden", view !== "contacts");
+  assignmentView.classList.toggle("hidden", view !== "assignment");
+  summaryView.classList.toggle("hidden", view !== "summary");
+  navContacts.classList.toggle("active", view === "contacts");
   $("open-settings").classList.toggle("active", view === "settings");
   renderCourses();
   // Study time only counts while a course is open.
@@ -29,6 +38,7 @@ export function showView(view: View) {
   if (view === "calendar") void loadCalendar();
   if (view === "overview") void loadOverview();
   if (view === "settings") void loadSettings();
+  if (view === "contacts") void loadContacts();
 }
 
 export function showTab(tab: Tab) {
@@ -53,6 +63,9 @@ document.querySelectorAll<HTMLButtonElement>("#course-tabs .tab").forEach((b) =>
 });
 $("open-settings").addEventListener("click", () => {
   if (!state.busy) showView("settings");
+});
+navContacts.addEventListener("click", () => {
+  if (!state.busy) showView("contacts");
 });
 navCalendar.addEventListener("click", () => {
   if (!state.busy) showView("calendar");

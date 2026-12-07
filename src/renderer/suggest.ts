@@ -10,6 +10,7 @@ export async function loadCourseInfo() {
   const info = await window.bella.courseInfo(course);
   if (course !== state.course) return;
   state.syllabus = info.syllabus;
+  state.syllabusGuessed = !!info.syllabusGuessed;
   renderSuggestHint();
 }
 
@@ -17,6 +18,7 @@ export async function markSyllabus(fileName: string | null) {
   if (!state.course) return;
   const info = await window.bella.setSyllabus(state.course, fileName);
   state.syllabus = info.syllabus;
+  state.syllabusGuessed = !!info.syllabusGuessed;
   renderFiles();
   renderSuggestHint();
 }
@@ -24,8 +26,8 @@ export async function markSyllabus(fileName: string | null) {
 function renderSuggestHint() {
   const hint = $("suggest-hint");
   hint.textContent = state.syllabus
-    ? `Uses the syllabus plus your other course PDFs.`
-    : "Uses your course PDFs. Mark the syllabus in Files for better picks.";
+    ? `Uses the syllabus plus your other course files.`
+    : "Uses your course files. Mark the syllabus in Files for better picks.";
 }
 
 const suggestBtn = $<HTMLButtonElement>("suggest-btn");

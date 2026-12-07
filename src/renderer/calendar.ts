@@ -1,6 +1,6 @@
 // Calendar page: month grid, upcoming list, recent announcements.
 import { state } from "./state.js";
-import { $, courseColor, el } from "./ui.js";
+import { $, cleanError, courseColor, courseLabel, el, NO_COURSE } from "./ui.js";
 import { selectCourse } from "./courses.js";
 import { homeworkRow } from "./homework.js";
 import { announcementCard } from "./announcements.js";
@@ -55,7 +55,7 @@ function renderCalendar() {
     for (const h of items.slice(0, MAX_CHIPS)) {
       const chip = el("div", `cal-chip${h.done ? " done" : ""}`, h.title);
       chip.style.background = courseColor(h.course!);
-      chip.title = `${h.course}: ${h.title}\n${describeDue(h)}`;
+      chip.title = `${courseLabel(h.course!)}: ${h.title}\n${describeDue(h)}`;
       cell.appendChild(chip);
     }
     if (items.length > MAX_CHIPS) cell.appendChild(el("div", "cal-more", `+${items.length - MAX_CHIPS} more`));
@@ -78,18 +78,95 @@ function renderSideList(byDate: Map<string, BellaHomework[]>) {
 
   const list = $("upcoming-list");
   list.innerHTML = "";
-  const items = day ? byDate.get(day) ?? [] : state.allHomework.filter((h) => !h.done);
+  // Upcoming: everything still open, then what you've ticked off this week (from Sunday) at the bottom.
+  // A picked day: everything due that day, done items last.
+  const weekStart = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - new Date().getDay()));
+  const all = day ? byDate.get(day) ?? [] : state.allHomework;
+  const open = all.filter((h) => !h.done);
+  const done = all.filter((h) => h.done && (day || h.dueDate >= weekStart));
+  const items = [...open, ...done];
   if (items.length === 0) {
     list.appendChild(
-      el("div", "empty", day ? `Nothing due on ${formatShortDate(day)}.` : "Nothing coming up. Add homework from a course's Homework tab.")
+      el("div", "empty", day ? `Nothing due on ${formatShortDate(day)}. Press + to add something.` : "Nothing coming up. Press + to add something, or add homework from a course's Homework tab.")
     );
   }
   for (const h of items) {
-    list.appendChild(homeworkRow(h, h.course!, { showCourse: true, onOpen: () => void selectCourse(h.course!, "homework") }));
+    if (!day && h === done[0]) list.appendChild(el("div", "hw-group", "Done this week"));
+    const openCourse = h.course === NO_COURSE ? undefined : () => void selectCourse(h.course!, "homework");
+    list.appendChild(homeworkRow(h, h.course!, { showCourse: true, onOpen: openCourse }));
   }
 }
 
+// ---------- adding from the calendar ----------
+
+const addForm = $<HTMLFormElement>("cal-add-form");
+const addTitle = $<HTMLInputElement>("cal-add-title");
+const addCourse = $<HTMLSelectElement>("cal-add-course");
+const addDate = $<HTMLInputElement>("cal-add-date");
+const addTime = $<HTMLInputElement>("cal-add-time");
+const addError = $("cal-add-error");
+
+/** Opens the add form for the picked day (or today), with the current course chosen. */
+function openAddForm() {
+  addError.classList.add("hidden");
+  addCourse.innerHTML = "";
+  for (const c of state.courses) {
+    const opt = el("option", undefined, c);
+    opt.value = c;
+    addCourse.appendChild(opt);
+  }
+  // Things that aren't for a course (a meeting, an appointment) go under "No course".
+  const none = el("option", undefined, "No course");
+  none.value = NO_COURSE;
+  addCourse.appendChild(none);
+  addCourse.value = state.course && state.courses.includes(state.course) ? state.course : state.courses[0] ?? NO_COURSE;
+  addDate.value = state.calSelected ?? todayISO();
+  addTime.value = "";
+  addTitle.value = "";
+  addForm.classList.remove("hidden");
+  addTitle.focus();
+}
+
+function closeAddForm() {
+  addForm.classList.add("hidden");
+}
+
+function showAddError(msg: string) {
+  addError.textContent = msg;
+  addError.classList.remove("hidden");
+}
+
+addForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  addError.classList.add("hidden");
+  const title = addTitle.value.trim();
+  if (!title) return showAddError("Give it a title.");
+  if (!addDate.value) return showAddError("Pick a date.");
+  try {
+    await window.bella.homework.add(addCourse.value, { // "" = no course
+      title,
+      dueDate: addDate.value,
+      ...(addTime.value ? { dueTime: addTime.value } : {}),
+    });
+    // Show the day it landed on.
+    const day = parseISODate(addDate.value);
+    state.calMonth = new Date(day.getFullYear(), day.getMonth(), 1);
+    state.calSelected = addDate.value;
+    closeAddForm();
+    await loadCalendar();
+  } catch (err) {
+    showAddError(cleanError(err));
+  }
+});
+addForm.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeAddForm();
+});
+$("cal-add-cancel").addEventListener("click", closeAddForm);
+$("cal-day-add").addEventListener("click", () => (addForm.classList.contains("hidden") ? openAddForm() : closeAddForm()));
+
 function selectDay(day: string | null) {
+  // Keep an open add form in step with the picked day.
+  if (!addForm.classList.contains("hidden")) addDate.value = day ?? todayISO();
   state.calSelected = day;
   renderCalendar();
 }
