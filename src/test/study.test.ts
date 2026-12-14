@@ -48,3 +48,20 @@ test("only counts time while active with a course open", async () => {
   assert.equal(byCourse.Chemistry.questions, 1);
   assert.equal(byCourse.Physics.date, "2027-01-10");
 });
+
+test("a focus round counts even when idle, and wins over the open course", async () => {
+  const saved: any[] = [];
+  const tracker = new StudyTracker({
+    now: () => new Date(2027, 0, 10, 14, 0),
+    isActive: () => false,
+    save: async (course, date, add) => void saved.push({ course, date, ...add }),
+  });
+  tracker.setCourse("Physics");
+  tracker.setFocusCourse("Biology");
+  tracker.tick();
+  tracker.tick();
+  tracker.setFocusCourse(null);
+  tracker.tick(); // idle and no focus round: nothing
+  await tracker.stop();
+  assert.deepEqual(saved.map((s) => [s.course, s.seconds]), [["Biology", 2 * TICK_SECONDS]]);
+});

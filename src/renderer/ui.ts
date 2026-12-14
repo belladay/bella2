@@ -9,7 +9,7 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function escapeHtml(s: string): string {
+function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
@@ -124,7 +124,24 @@ export function confirmDelete(what: string, detail?: string, confirmLabel = "Del
 }
 
 /** A short message at the bottom of the window, optionally with one action button (like Undo). */
+// During a focus round toasts are held, and the latest one shows when the round ends or pauses.
+let quiet = false;
+let held: { message: string; action?: { label: string; run: () => void } } | null = null;
+
+export function setQuiet(on: boolean) {
+  quiet = on;
+  if (!on && held) {
+    const h = held;
+    held = null;
+    toast(h.message, h.action);
+  }
+}
+
 export function toast(message: string, action?: { label: string; run: () => void }) {
+  if (quiet) {
+    held = { message, action };
+    return;
+  }
   document.querySelector(".toast")?.remove();
   const t = el("div", "toast", message);
   if (action) {
@@ -138,6 +155,15 @@ export function toast(message: string, action?: { label: string; run: () => void
   document.body.appendChild(t);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.remove(), action ? 8000 : 2800);
+}
+
+/** Seconds as "45m" or "1h 20m". */
+export function formatDuration(seconds: number): string {
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins}m`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
 }
 
 export const pct = (n: number) => `${(Math.round(n * 10) / 10).toFixed(1)}%`;

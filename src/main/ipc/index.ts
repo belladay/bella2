@@ -11,13 +11,16 @@ import { registerSettingsIpc } from "./settings";
 import { registerDetailsIpc } from "./details";
 import { registerMenuIpc } from "./menu";
 import { registerSummaryIpc } from "./summary";
+import { registerTopicsIpc } from "./topics";
+import { registerFocusIpc } from "./focus";
+import { registerProgressIpc } from "./progress";
 
 /** Registers every IPC handler. One file per feature in this folder. */
 export function registerIpc(ctx: IpcContext) {
   registerCourseIpc(ctx);
   registerFileIpc(ctx);
   registerChatIpc(ctx);
-  registerHomeworkIpc();
+  registerHomeworkIpc(ctx);
   registerAnnouncementIpc();
   registerGradeIpc();
   registerSuggestIpc();
@@ -26,4 +29,7 @@ export function registerIpc(ctx: IpcContext) {
   registerDetailsIpc(ctx);
   registerMenuIpc(ctx);
   registerSummaryIpc();
+  registerTopicsIpc(ctx);
+  registerFocusIpc(ctx);
+  registerProgressIpc(ctx);
 }

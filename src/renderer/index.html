@@ -11,6 +11,8 @@
     <aside class="sidebar">
       <div class="brand">Bella <span>2</span></div>
       <ul class="nav-list">
+        <li id="nav-today" class="nav-item">Today</li>
+        <li id="nav-focus" class="nav-item">Focus</li>
         <li id="nav-overview" class="nav-item">Overview</li>
         <li id="nav-calendar" class="nav-item">Calendar</li>
         <li id="nav-contacts" class="nav-item">Contacts</li>
@@ -26,6 +28,7 @@
         <div id="new-course-error" class="new-course-error hidden"></div>
       </form>
       <ul id="course-list" class="course-list"></ul>
+      <button id="streak-chip" class="streak-chip" title="Your study streak. Click for Today."></button>
       <div class="sidebar-footer">
         <button id="open-settings" class="ghost">Settings</button>
         <button id="open-folder" class="ghost">Open courses folder</button>
@@ -35,20 +38,27 @@
 
     <!-- One course: files or homework on the left, chat on the right -->
     <div id="course-view" class="course-view">
-      <section class="files" id="files-pane">
-        <div class="drop-overlay hidden" id="drop-overlay">Drop files to add them to this course</div>
-        <header class="pane-header">
+      <header id="course-banner" class="course-banner">
+        <div class="banner-main">
           <button id="course-head" class="course-head" title="Course details: colour, description and contacts">
             <span id="course-dot" class="course-dot hidden"></span>
             <h2 id="files-title">Files</h2>
           </button>
-          <span id="files-count" class="muted"></span>
-        </header>
+          <div class="banner-sub-row">
+            <span id="banner-sub" class="banner-sub hidden"></span>
+            <span id="files-count" class="banner-count"></span>
+          </div>
+        </div>
+        <div id="banner-stats" class="banner-stats"></div>
+      </header>
+      <section class="files" id="files-pane">
+        <div class="drop-overlay hidden" id="drop-overlay">Drop files to add them to this course</div>
         <nav class="tabs" id="course-tabs">
           <button class="tab" data-tab="files">Files</button>
+          <button class="tab" data-tab="topics">Topics</button>
           <button class="tab active" data-tab="homework">Homework <span id="hw-badge" class="badge hidden"></span></button>
           <button class="tab" data-tab="grades">Grades</button>
-          <button class="tab" data-tab="announcements">Announcements</button>
+          <button class="tab" data-tab="announcements" title="Announcements">News</button>
         </nav>
 
         <div id="tab-files" class="tab-panel hidden">
@@ -100,6 +110,11 @@
             <div id="grade-error" class="form-error hidden"></div>
           </form>
           <div id="grade-list" class="grade-list"></div>
+        </div>
+
+        <div id="tab-topics" class="tab-panel hidden">
+          <div id="topic-summary" class="topic-summary"></div>
+          <div id="topic-list" class="topic-list"></div>
         </div>
 
         <div id="tab-announcements" class="tab-panel hidden">
@@ -158,6 +173,62 @@
         <button id="summary-refresh" class="text-btn" title="Write the summary again from the current files">Refresh</button>
       </header>
       <div id="summary-body" class="summary-body"></div>
+    </div>
+
+    <!-- Focus: round timer and flashcards -->
+    <div id="focus-view" class="focus-view hidden">
+      <section class="focus-main">
+        <div class="focus-pick">
+          <label>Course <select id="focus-course"></select></label>
+          <label>Topic <select id="focus-topic"></select></label>
+        </div>
+        <div id="focus-ring" class="focus-ring">
+          <div class="focus-ring-inner">
+            <div id="focus-clock" class="focus-clock">25:00</div>
+            <div id="focus-status" class="focus-status"></div>
+          </div>
+        </div>
+        <div id="focus-lengths" class="focus-lengths"></div>
+        <div class="focus-actions">
+          <button id="focus-start" class="focus-start">Start focus</button>
+          <button id="focus-reset" class="focus-reset">Reset</button>
+          <span class="tip focus-tip" data-tip="Focus time counts as study for the chosen course, even if you're reading paper notes away from the keyboard. Bella holds notifications until the round ends.">?</span>
+        </div>
+        <div id="focus-rounds" class="focus-rounds"></div>
+      </section>
+      <aside class="focus-side">
+        <div class="focus-panel">
+          <div class="focus-panel-head"><h2>Flashcards</h2><span id="focus-deck-count" class="muted"></span></div>
+          <div id="focus-deck" class="focus-deck"></div>
+          <div id="focus-deck-error" class="form-error"></div>
+        </div>
+        <div class="focus-stats">
+          <div><div id="focus-stat-rounds" class="focus-stat-v">0</div><div class="focus-stat-k">rounds</div></div>
+          <div><div id="focus-stat-mins" class="focus-stat-v">0m</div><div class="focus-stat-k">focused</div></div>
+          <div><div id="focus-stat-cards" class="focus-stat-v">0</div><div class="focus-stat-k">cards known</div></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Today: the home screen -->
+    <div id="today-view" class="today-view hidden">
+      <header class="today-header">
+        <div id="today-date" class="today-date"></div>
+        <h1 id="today-greeting" class="today-greeting"></h1>
+      </header>
+      <div id="today-stats" class="today-stats"></div>
+      <div id="today-progress" class="today-stats today-progress"></div>
+      <div class="today-columns">
+        <section class="today-panel">
+          <div class="today-panel-head"><h2>Coming up</h2><span class="tip" data-tip="Anything overdue, then everything due in the next 7 days. What you've ticked off this week is at the bottom.">?</span></div>
+          <div id="today-list" class="today-list"></div>
+          <div id="today-later" class="today-later"></div>
+        </section>
+        <section class="today-panel">
+          <div class="today-panel-head"><h2>Your courses</h2></div>
+          <div id="today-courses" class="today-courses"></div>
+        </section>
+      </div>
     </div>
 
     <!-- Contacts across every course -->

@@ -83,5 +83,13 @@ export const IPC = {
   showMenu: "bella:show-menu",
   confirm: "bella:confirm",
   folderSummary: "bella:folder-summary",
+  topicsLoad: "bella:topics-load",
+  topicsFill: "bella:topics-fill",
+  topicsSet: "bella:topics-set",
+  flashcards: "bella:flashcards",
+  setFocusCourse: "bella:set-focus-course",
+  progressLoad: "bella:progress-load",
+  progressAward: "bella:progress-award",
+  progressChanged: "bella:progress-changed",
   organized: "bella:organized",
 } as const;

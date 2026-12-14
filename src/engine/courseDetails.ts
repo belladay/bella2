@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { courseData } from "./store";
 import { DOCUMENT_SAFETY, makeClient, MessagesClient, modelName, replyText } from "./claude";
+import { readSyllabus } from "./courseDocs";
 
 /**
  * A course's overview: its colour, a short description, and contacts (profs,
@@ -193,4 +194,11 @@ export function applySyllabusDetails(courseDir: string, syllabus: string, found:
     }
     d.filledFrom = syllabus;
   });
+}
+
+/** Reads the course's syllabus with Claude and saves the description and contacts found in it. */
+export async function fillDetailsFromSyllabus(courseDir: string, client?: MessagesClient): Promise<CourseDetails> {
+  const { syllabus, text } = await readSyllabus(courseDir);
+  const found = await readSyllabusDetails({ syllabusName: syllabus, text, client });
+  return applySyllabusDetails(courseDir, syllabus, found);
 }

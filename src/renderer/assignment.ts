@@ -42,7 +42,7 @@ async function loadAssignment() {
  * number ("Lab 3" ↔ "Lab3 handout.pdf", "Assignment 2" ↔ "A2 solutions.pdf"),
  * or several words in common with the title.
  */
-export function relatedFiles(title: string, files: string[]): string[] {
+function relatedFiles(title: string, files: string[]): string[] {
   const kinds: Record<string, string> = {
     lab: "lab", labs: "lab", assignment: "assignment", assign: "assignment", a: "assignment", hw: "homework",
     homework: "homework", ps: "problem set", pset: "problem set", project: "project", quiz: "quiz", midterm: "midterm",

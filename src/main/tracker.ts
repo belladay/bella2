@@ -18,6 +18,7 @@ const FLUSH_EVERY_TICKS = 4;
 
 export class StudyTracker {
   private course: string | null = null;
+  private focusCourse: string | null = null;
   private pending = new Map<string, { course: string; date: string; seconds: number; questions: number }>();
   private ticks = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -26,6 +27,11 @@ export class StudyTracker {
 
   setCourse(course: string | null) {
     this.course = course;
+  }
+
+  /** While a focus round runs, its course gets every tick, even if you're reading notes away from the keyboard. */
+  setFocusCourse(course: string | null) {
+    this.focusCourse = course;
   }
 
   private bucket(course: string) {
@@ -41,7 +47,8 @@ export class StudyTracker {
 
   /** Called once per TICK_SECONDS. */
   tick() {
-    if (this.course && this.deps.isActive()) this.bucket(this.course).seconds += TICK_SECONDS;
+    const course = this.focusCourse ?? (this.course && this.deps.isActive() ? this.course : null);
+    if (course) this.bucket(course).seconds += TICK_SECONDS;
     if (++this.ticks % FLUSH_EVERY_TICKS === 0) void this.flush();
   }
 

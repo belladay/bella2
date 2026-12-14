@@ -1,5 +1,6 @@
 // Files tab: file list, image preview, adding/opening/trashing files, drag and drop, pasting screenshots.
 import { state } from "./state.js";
+import { renderCourseBanner } from "./courseBanner.js";
 import { $, cleanError, courseColor, el, formatSize, toast } from "./ui.js";
 import { showTab } from "./views.js";
 import { questionBox, renderChat } from "./chat.js";
@@ -19,6 +20,7 @@ export function renderFiles(newNames: Set<string> = new Set()) {
   const dot = $("course-dot");
   dot.classList.toggle("hidden", !state.course);
   if (state.course) dot.style.background = courseColor(state.course);
+  renderCourseBanner();
   filesCount.textContent = state.course ? `${state.files.length} file${state.files.length === 1 ? "" : "s"}` : "";
 
   if (!state.course) {

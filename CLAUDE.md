@@ -1,6 +1,6 @@
 # Bella 2: architecture notes
 
-Desktop study helper (Electron + TypeScript). Each course is a folder of PDFs and screenshots; Claude answers questions using only the selected file. This file covers architecture decisions and how to build on them. How the app should look is in [DESIGN.md](DESIGN.md).
+Desktop study helper (Electron + TypeScript). Each course is a folder of files (PDFs, slides, notes, screenshots...); Claude answers questions from the whole course and cites the files, and the app keeps homework, grades, topics, study time and focus sessions around it. This file covers architecture decisions and how to build on them. How the app should look is in [DESIGN.md](DESIGN.md).
 
 @DESIGN.md
 
@@ -8,18 +8,24 @@ Desktop study helper (Electron + TypeScript). Each course is a folder of PDFs an
 
 ```
 src/
-  engine/    plain Node logic, no Electron. One module per feature; store.ts for saved data, claude.ts for the API client.
+  engine/    plain Node logic, no Electron. One module per feature; store.ts for saved data, claude.ts for the API client,
+             courseDocs.ts for "every readable file in a course" and "the syllabus text" (shared by chat, flashcards, details, topics, CLI).
   main/      Electron main process.
-    main.ts    app lifecycle, window, study tracker, folder watcher
-    config.ts  loads .env, getCoursesRoot(), courseDir()
+    main.ts      app lifecycle, window, study tracker, folder watcher
+    config.ts    loads .env, getCoursesRoot(), courseDir()
     settings.ts  API key, courses folder, first-run setup (settings.json in userData)
-    images.ts  image loading/resizing (nativeImage)
-    ipc/       one file per feature registering its IPC handlers; index.ts registers them all
+    tracker.ts   study time (active time in an open course, plus focus rounds)
+    watcher.ts / organizer.ts  folder watching and the Inbox auto-sort
+    images.ts    image loading/resizing (nativeImage)
+    preload.ts   the sandboxed bridge that defines window.bella
+    ipc/         one file per feature registering its IPC handlers; index.ts registers them all, context.ts has shared helpers
   renderer/  the window UI (HTML, CSS, TS ES modules). Browser only, no Node.
-    renderer.ts  entry: loads the screens and starts the app
+    renderer.ts  entry: loads the screens and starts the app (on Today)
     state.ts     shared app state
-    ui.ts        $, el, toast, formatting helpers
-    <screen>.ts  one module per screen or tab (courses, files, chat, homework, grades, calendar...)
+    ui.ts        $, el, toast (and setQuiet), formatting helpers (formatSize, formatDuration, pct), course colours
+    dates.ts     date helpers (describeDue, weekStartISO...)
+    tips.ts      "?" hover tips
+    <screen>.ts  one module per screen or tab (today, focus, progress, courses, courseBanner, files, topics, chat, homework, grades, calendar...)
   shared/    types and IPC channel names used by main.
   test/      node:test tests for engine/ and main/ logic.
 ```
@@ -34,7 +40,7 @@ Data flows one way: renderer -> `window.bella` (preload) -> IPC -> main -> engin
 
 ## Storage
 
-- No database. Each course folder holds its data in a hidden `.bella/` folder (homework, grades, chats, announcements, study time, course settings, extracted PDF text). Data moves with the folder.
+- No database. Each course folder holds its data in a hidden `.bella/` folder (homework, grades, chats, announcements, topics, study time, course details and settings, summaries, extracted text). Data moves with the folder.
 - One small JSON file per feature per course.
 - Course files are identified by their path inside the course folder with "/" separators ("Lectures/week1.pdf"), found up to `MAX_FOLDER_DEPTH` folders deep by `listMaterials()`. Hidden files and folders are skipped. Anything that turns a name from the window into a path must go through `resolveMaterial()` / `safeRelPath()`, which block `..` and hidden folders like `.bella`.
 - All course data goes through `courseData(courseDir)` in `engine/store.ts`, a small key/value store per course: `read(key, fallback)`, `write(key, value)`, `update(key, fallback, change)`, `remove(key)`. Keys are names like `"homework"` or paths like `"text/Lectures/week1.pdf"`. Don't touch `.bella` files directly.
@@ -63,10 +69,14 @@ Data flows one way: renderer -> `window.bella` (preload) -> IPC -> main -> engin
 - Answers cite the folder/file path in parentheses; the window turns cited paths into buttons that open the file. Keep that format if the prompt changes.
 - The last `HISTORY_TURNS` messages go along so follow-ups work. Old per-file chats from earlier versions (`.bella/chats/`) are left on disk and ignored.
 
+## Filling things from the syllabus
+
+- Course details and topics both read the syllabus with Claude. The pattern: `readSyllabus(dir)` (`engine/courseDocs.ts`) gives the syllabus in use and its text (or a plain "Mark a syllabus in Files first" error); a `read…` function asks Claude for JSON and a `parse…` function checks it; an `apply…` function merges it into saved data, keeping what the student changed; `fill…FromSyllabus(dir, client?)` chains the three.
+- The `…load` handler calls `fillFromSyllabusOnce()` (`main/ipc/context.ts`): the first time a course's syllabus is known (or it changes), it fills in the background once (needs a key; failures aren't retried until the next launch) and then sends `libraryChanged` so the window reloads. A button redoes it on demand through the `…fill` handler.
+
 ## Course details and contacts
 
-- `engine/courseDetails.ts` (key `"details"`): colour, description, contacts. `readSyllabusDetails()` asks Claude for the description and contacts as JSON; `applySyllabusDetails()` merges them, replacing earlier syllabus contacts but keeping anything the student added or edited (`fromSyllabus` marks the difference).
-- Opening a course's details fills them from the syllabus once in the background (when there's a key and the syllabus changed since last time); "Fill from syllabus" redoes it on demand.
+- `engine/courseDetails.ts` (key `"details"`): colour, description, contacts. `applySyllabusDetails()` replaces earlier syllabus contacts but keeps anything the student added or edited (`fromSyllabus` marks the difference), and only sets the description if the student hasn't written one.
 - Course colours: `state.courseColors` from `details.colors()`, used by `courseColor()` everywhere; courses without one get a palette colour.
 - Calendar items with no course use course `""` (`NO_COURSE`) and live in the courses folder's own `.bella`, next to the course folders.
 
@@ -83,13 +93,35 @@ Data flows one way: renderer -> `window.bella` (preload) -> IPC -> main -> engin
 - Deleting anything asks first: `confirmDelete()` / `window.bella.confirm()` (a native "Are you sure?" box). Keep that for any new delete.
 - "Open summary" on a folder heading in Files: `engine/folderSummary.ts` writes one study summary covering every file in the folder (one call, or per file then merged for big folders), cites files, and saves it under `"summaries/<folder>"` with each file's size/time so the page can say when it's out of date. Rendered with `renderMarkdown()` + `linkFiles()` (clickable citations).
 
+## Topics
+
+- `engine/topics.ts` (key `"topics"`): the syllabus schedule (filled like details, above), each topic with `asked` (a chat question matched its key words) and `manual` (your tick or untick, which wins). A refresh keeps progress for topics with the same title.
+- `main/ipc/chat.ts` calls `markTopicsFromQuestion` after each answered question. Matching is plain keyword overlap (4-letter word stems, common words ignored), no extra Claude call, so it can be wrong; that's why a manual untick wins.
+
+## Today and the course banner
+
+- `renderer/today.ts` is the home screen (the app opens on it); `renderer/courseBanner.ts` draws the coloured header of a course and redraws whenever homework, grades or files render. Both only read data that already exists (homework, grades, study time, contacts). Homework arrives sorted by due date from the engine, so the renderer doesn't re-sort it.
+
+## Focus mode
+
+- `renderer/focus.ts` runs the timer in the page (it keeps going if you leave; the sidebar shows the countdown). `main/ipc/focus.ts` handles `setFocusCourse`: while a round runs, `StudyTracker` gives every tick to that course, idle or not.
+- `engine/flashcards.ts` picks up to 120k characters of course text with `pickCourseContext` (the topic is the query) and asks for up to 8 JSON cards; a card's source is kept only if it's a real file name. Decks aren't saved.
+- `ui.setQuiet(true)` holds toasts during a round; the latest one shows when it ends.
+
+## Streaks, XP and badges
+
+- `engine/progress.ts` keeps the app-wide `"progress"` key in the courses folder's own `.bella` (like no-course calendar items): total XP, XP per day, counts (homework, topics, cards, rounds, late rounds) and badges earned (they stay once earned). All the numbers (XP per action, 10 minutes for a streak day, a rest day banked every 7 days, max 2) are constants at the top.
+- XP is awarded where the action is confirmed: `main/ipc/homework.ts` (a homework item's done state flips), `main/ipc/topics.ts` (a topic's studied state flips) and `main/ipc/chat.ts` (topics newly studied from a question); the window reports flashcards and focus rounds with `progress.award`. Unticking takes the XP back. Each award goes through `awardAndNotify()` (`main/ipc/progress.ts`), which never throws and sends `progressChanged` so the window shows "+N XP" and new badges.
+- Streaks are computed, not stored: a day counts with any XP or 10+ minutes of study across all courses (from each course's study log). `computeStreak()` walks forward through the days; a missed day spends a banked rest day or ends the streak, and an empty today doesn't break it yet. Streak badges are checked when progress loads, since study time alone can earn them.
+- `renderer/progress.ts` draws the sidebar streak chip, the progress row on Today and the "+N XP" pop.
+
 ## Claude calls
 
-- `engine/claude.ts` has the client and shared pieces: `makeClient()`, `modelName()` (`BELLA_MODEL` or `DEFAULT_MODEL`), `replyText()`, `imageBlock()`, `DOCUMENT_SAFETY`. Each feature builds its own prompt in its own module: `courseAsk.ts` (chat), `suggest.ts`, `gradeImport.ts`.
+- `engine/claude.ts` has the client and shared pieces: `makeClient()`, `modelName()` (`BELLA_MODEL` or `DEFAULT_MODEL`), `replyText()`, `imageBlock()`, `DOCUMENT_SAFETY`. Each feature builds its own prompt in its own module: `courseAsk.ts` (chat), `suggest.ts`, `gradeImport.ts`, `courseDetails.ts`, `topics.ts`, `organize.ts`, `folderSummary.ts`, `flashcards.ts`.
 - Each takes an optional `client` matching the small `MessagesClient` interface, so tests pass a fake and never need an API key.
-- Answers must stay grounded in the given file; the system prompts say so. Keep that rule for new features.
-- Whole document goes in one call (no chunking, no OCR). Images are shrunk to 1568px on the long side before sending (`loadImageForClaude` in main).
-- Structured output (suggested tasks, grade import) is asked for as JSON and checked before it reaches the UI.
+- Answers must stay grounded in the course files; the system prompts say so. Keep that rule for new features.
+- Big courses are cut to fit with `pickCourseContext` (whole files when they fit, best-matching chunks otherwise). No OCR. Images are shrunk to 1568px on the long side before sending (`loadImageForClaude` in main).
+- Structured output (suggested tasks, grade import, details, topics, organize plans, flashcards) is asked for as JSON and checked by a `parse…` function before it reaches the UI.
 
 ## Security
 
@@ -100,12 +132,12 @@ Data flows one way: renderer -> `window.bella` (preload) -> IPC -> main -> engin
 
 ## Adding a feature
 
-1. **Engine module** in `src/engine/<feature>.ts`: types, validation, load/save of `.bella/<feature>.json` through `store.ts`, pure helpers. No Electron.
+1. **Engine module** in `src/engine/<feature>.ts`: types, validation, load/save of `.bella/<feature>.json` through `store.ts`, pure helpers. No Electron. Need course text? Use `loadCourseDocs()` / `readSyllabus()` from `courseDocs.ts`. Filling from the syllabus? Follow "Filling things from the syllabus" above.
 2. **Test** in `src/test/<feature>.test.ts` using a temp folder (and a fake client if it calls Claude).
 3. **IPC channel** name in `IPC` in `shared/types.ts` and the copy in `preload.ts`.
 4. **Handler** in `main/ipc/<feature>.ts` exporting `register<Feature>Ipc()`, added to `ipc/index.ts`: `courseDir()` -> engine call. Return `failure(err)` for calls that can fail in normal use (Claude calls), throw for real bugs.
 5. **Preload** method on `window.bella`, grouped under a namespace for multi-call features (`grades.*`, `homework.*`).
-6. **Renderer** types in `global.d.ts`, UI in its own `renderer/<screen>.ts` (imported from `renderer.ts` if nothing else imports it), styles in `styles.css`. Grab elements with `$()` at the top of the module that owns them; export only what other screens use. Help text goes in a `tip()`, not on the page.
+6. **Renderer** types in `global.d.ts`, UI in its own `renderer/<screen>.ts` (imported from `renderer.ts` if nothing else imports it), styles in their own section of `styles.css` using the `:root` variables (no new hex values; add a variable if you need a colour). Rules shared by many screens go in "Shared shapes and motion". Grab elements with `$()` at the top of the module that owns them; export only what other screens use. Help text goes in a `tip()` (or `data-tip`), not on the page.
 7. **README** "What's in the app" line.
 
 ## Conventions
@@ -125,6 +157,6 @@ Data flows one way: renderer -> `window.bella` (preload) -> IPC -> main -> engin
 
 ## Known limits
 
-- No OCR for scanned PDFs, no chunking for very large PDFs.
-- Renderer screens import each other (e.g. courses -> files -> chat). That's fine for ES modules as long as top-level code only touches its own elements; call other screens' functions inside handlers, not at load time.
+- No OCR for scanned PDFs. Features that send one file whole (suggest tasks, syllabus reads) cap the text, so a huge syllabus can get cut off.
+- Renderer screens import each other, sometimes both ways (courses -> files -> chat, chat <-> topics, homework <-> today). That's fine for ES modules as long as top-level code only touches its own elements; call other screens' functions inside handlers, not at load time.
 - Course chat (`engine/courseAsk.ts`) sends every file whole when the course fits in `COURSE_CONTEXT_CHARS`; otherwise it ranks ~2k-character chunks with a simple TF-IDF match against the question (plus the last question, for follow-ups) and sends the best ones. No embeddings yet; if answers start missing things in big courses, that's the place to improve.

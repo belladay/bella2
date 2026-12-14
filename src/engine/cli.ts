@@ -1,9 +1,7 @@
 import "dotenv/config";
 import path from "path";
-import { listCourseFiles } from "./course";
-import { isDocument } from "./extract";
-import { getDocumentText } from "./cache";
-import { askAboutCourse, CourseDoc } from "./courseAsk";
+import { askAboutCourse } from "./courseAsk";
+import { loadCourseDocs } from "./courseDocs";
 
 const USAGE = 'Usage: npm run ask -- <course-folder> "your question" [--file path/in/course.pdf]';
 
@@ -27,17 +25,9 @@ async function main() {
     process.exit(1);
   }
 
-  const { readable, unreadable } = await listCourseFiles(courseDir);
-  const docs: CourseDoc[] = [];
-  for (const fileName of readable.filter(isDocument)) {
-    try {
-      const { text, fromCache } = await getDocumentText(courseDir, fileName);
-      console.log(`${fromCache ? "cached " : "read   "} ${fileName} (${text.length} characters)`);
-      docs.push({ fileName, text });
-    } catch (err) {
-      console.log(`skipped ${fileName}: ${err instanceof Error ? err.message : err}`);
-    }
-  }
+  const { docs, readable, unreadable } = await loadCourseDocs(courseDir, (fileName, r) =>
+    console.log("error" in r ? `skipped ${fileName}: ${r.error}` : `${r.fromCache ? "cached " : "read   "} ${fileName} (${r.chars} characters)`)
+  );
   if (docs.length === 0) throw new Error(`No readable files found in ${courseDir}`);
   console.log("\nAsking Claude...\n");
   const answer = await askAboutCourse({

@@ -4,7 +4,7 @@ How the app should look and feel. Architecture decisions are in [CLAUDE.md](CLAU
 
 ## Feel
 
-Calm, warm, papery, soft. A muted sage-green sidebar that fades into warm paper panels (no hard edge), one green accent, and gentle shadows for depth. Controls stay small. It should feel like a tidy notebook, not a dashboard.
+Calm, warm, papery, soft, and nice to click around in. A muted sage-green sidebar that fades into warm paper panels (no hard edge), one green accent, and gentle shadows for depth. It should feel like a tidy notebook that rewards you a little for using it: progress you can see (rings, bars, ticked topics), small wins on almost every click (a pop when you tick something, a cheer when you finish), never guilt or nagging.
 
 ## Colour
 
@@ -18,12 +18,22 @@ All colours live as CSS variables in `:root` at the top of `src/renderer/styles.
 | `--hover` `#efe8d9` | hover on light panels, neutral tags |
 | `--sidebar` `#34514a` / `--sidebar-edge` `#3f5f56` | sidebar, with a lighter band at its right edge |
 | `--sidebar-text` / `--sidebar-muted` / `--sidebar-active` | sidebar text, labels, selected item |
-| `--accent` `#4b8a6d` | buttons, active tab underline, today, focus borders |
-| `--accent-soft` `#e2ece0` | selected list rows, citation chips |
+| `--mint` / `--mint-hover` / `--ink-on-mint` | highlights on dark green (active bar, Focus timer and button) |
+| `--accent` `#4b8a6d` / `--accent-strong` | buttons, active tab, today, focus rings / hover on green buttons |
+| `--accent-soft` / `--accent-soft-hover` / `--accent-ink` | selected rows, citation chips / their hover / green text on them |
+| `--accent-bright` | far end of progress bar gradients |
 | `--text` / `--muted` | main and secondary text |
-| `--line` `#e6decd` | borders and dividers |
-| `--error` `#b4442f` | errors, overdue |
-| `--shadow` / `--shadow-sm` | soft depth for cards / rows and buttons |
+| `--line` `#e6decd` / `--line-strong` | borders and dividers / empty checkboxes |
+| `--error` (+ `-soft`, `-line`, `-on-dark`) | errors, overdue |
+| `--warn` (+ `-ink`, `-soft`), `--notice-bg`, `--notice-line` | due soon, "⚠ Check", heads-up notes |
+| `--flash` | new items flash this briefly |
+| `--gold` | the break ring on the Focus page |
+| `--focus-deep` / `--focus-face` | Focus page background and timer face |
+| `--banner-shade` | mixed into the course colour to darken the banner |
+| `--shadow` / `--shadow-sm` / `--lift` | soft depth for cards / rows and buttons / hover lift |
+| `--radius` / `--radius-sm` / `--ease` | card and row corners, and the easing for all motion |
+
+The only raw colour left in rules is white (`#fff`) for text on coloured backgrounds.
 
 Course colours come from the `COURSE_COLORS` list in `renderer/ui.ts` (soft, muted tones that still read with white text) and are used for course tags and calendar chips.
 
@@ -37,8 +47,8 @@ Course colours come from the `COURSE_COLORS` list in `renderer/ui.ts` (soft, mut
 
 ## Layout
 
-- Sidebar 220px, then the main view.
-- Course view: 330px left pane (tabs: Files, Homework, Grades, Announcements) and the chat on the right.
+- Sidebar 220px (Today, Focus, Overview, Calendar, Contacts, then Courses, the streak chip and Settings), then the main view. The app opens on Today.
+- Course view: the course banner across the top, then a 330px left pane (tabs: Files, Topics, Homework, Grades, News) and the chat on the right.
 - Calendar view: month grid with a 300px side column.
 - Clicking a calendar day highlights it and shows that day's items in the side column in place of Upcoming, with an X to go back. Clicking the same day again also goes back.
 - Panes scroll on their own; the window itself doesn't scroll.
@@ -69,7 +79,7 @@ Course colours come from the `COURSE_COLORS` list in `renderer/ui.ts` (soft, mut
 
 ## Course details and contacts
 
-- Click the course name (with its colour dot) at the top of a course to open its details in place of the chat; × goes back. Sections are cards: Overview (grade, next due), Colour (8 swatches, a custom picker, "Automatic"), About (description), Contacts (editable cards; "From syllabus" tag on ones Bella filled).
+- Click the course name in the course banner to open its details in place of the chat; × goes back. Sections are cards: Overview (grade, next due), Colour (8 swatches, a custom picker, "Automatic"), About (description), Contacts (editable cards; "From syllabus" tag on ones Bella filled).
 - Sidebar course rows show their colour dot.
 - Contacts page (sidebar, under Calendar): one section per course, read-only cards; the course name opens its details.
 - Calendar "+" offers "No course" for things like meetings; those show in grey with an "Other" tag.
@@ -86,17 +96,53 @@ Course colours come from the `COURSE_COLORS` list in `renderer/ui.ts` (soft, mut
 
 ## Shapes and states
 
-- Rounded corners: 6px for rows, buttons and calendar days; 8px for cards; 10px for chat bubbles and error boxes.
+- Rounded corners: `--radius-sm` (10px) for rows, inputs, small buttons and calendar days; `--radius` (14px) for cards; 18 to 20px for the big cards on Today and Focus; pills (999px) for tabs, main buttons and toasts; 16px chat bubbles.
+- Checkboxes are rounded squares (22px) that fill green with a white tick and pop when ticked; topics use round ones.
+- Motion is small and quick: cards and calendar days lift 1 to 2px on hover, buttons press in, sidebar rows nudge right, chat messages and toasts slide in. Everything uses `--ease`, and all of it turns off with macOS Reduce motion.
+- Keyboard focus always shows a green ring (`:focus-visible`).
 - Hover: a slightly darker beige on light panels, faint white on the sidebar.
-- Selected: `--accent-soft` on light panels, faint green on the sidebar.
+- Selected: `--accent-soft` on light panels; on the sidebar, faint green with a mint bar on the left.
 - Secondary actions (delete, pin, file actions) stay hidden until the row is hovered.
 - Homework rows (Homework tab and calendar) have a ⋮ menu on hover (Open page, Edit…, Delete…) and an always-visible › that opens the assignment page. Edit turns the row into a small form.
 - Deleting anything asks "Are you sure?" in a native dialog (courses, assignments, files, grades, announcements, contacts, the chat, the saved key).
 - Calendar Upcoming lists open items first, then a "Done this week" group (ticked off, due since Sunday) at the bottom, so the week is visible at a glance.
-- Destructive actions ask "Are you sure?" first; files and courses go to the system Trash.
+- Files and courses go to the system Trash.
 - Courses in the sidebar: a "⋯" on hover, or right-click, opens a native menu (Rename…, Show in Finder, Move to Trash…). Rename happens in place in the sidebar; trashing a whole course asks with a native confirm dialog.
 - New items flash a soft yellow briefly.
 - Disabled controls fade to 50% opacity.
+
+## Today (home screen)
+
+- The app opens on Today. It only uses data we already keep (homework and study time), nothing new is stored.
+- Four cards: this week's ring (Sun to Sat, fills as you tick things off), studied today with a 7-day bar chart, next up (opens its page), overdue (red count, or green "None").
+- "Coming up" (with a "?" tip) is overdue plus the next 7 days, with "Done this week" at the bottom. Ticking something off here shows a cheer toast.
+- "Your courses" is one card per course; click to open it.
+
+## Course banner
+
+- A band in the course's colour across the top of a course: name (click for course details), the instructor and office hours from Contacts, file count.
+- Three tiles on the right: grade, study time this week, next due. All from data we already keep (courseBanner.ts); it redraws when homework, grades or files change.
+- The middle tile hides on narrow windows.
+
+## Topics tab
+
+- Week-by-week topics read from the syllabus (automatically the first time, or with Read from syllabus / Refresh).
+- A topic is studied when you tick it, or when you've asked Bella about it in the chat ("You asked Bella about this"). Your own tick or untick always wins.
+- Progress bar on top; ticking the last one gets a cheer. Hovering a topic shows "Quiz me", which puts a quiz request in the chat box (it doesn't send).
+- The Announcements tab is labelled "News" so five tabs fit.
+
+## Focus page
+
+- Dark, calm page (`--focus-deep`): pick a course (and optionally a topic), a big round timer (15, 25 or 50 min), Start/Pause, Reset, and 4 round dots. After a round comes a 5 minute break (15 after every 4th); the break waits for you to start it. A "?" tip next to Reset explains that focus time counts as study.
+- While a round runs, the sidebar shows "Focus · 12:34" so you can leave the page, the time counts as study for that course even away from the keyboard, and toasts are held until the round ends or pauses.
+- Flashcards: Bella makes up to 8 from the course files (or the picked topic). Click or Space flips, 1 = Again, 2 = Got it. At the end: score, "Practice N missed", "New deck". Cards aren't saved.
+
+## Streaks, XP and badges
+
+- Rewards, never guilt. Points for things you'd do anyway (ticking off homework, studying a topic, a flashcard you got, a finished focus round); unticking takes them back so there's nothing to game.
+- Sidebar, above Settings: a streak chip (gold flame when the streak is alive, "12-day streak" and one line under it). If today doesn't count yet, the line turns gold: "Study 10 min today to keep it". Click it for Today.
+- Today, second row: Streak (flame, days, this week's dots: green studied, gold ring = rest day used, dashed = missed, empty = not yet), Level (XP bar in gold, "+N XP today", a "?"-style tip with how XP is earned), Badges (9 stars, earned ones gold with the date in their tip, locked ones grey with what earns them; "Next: ...").
+- Earning XP floats a small gold "+25 XP" up from the streak chip. A new badge gets a toast ("Badge unlocked: Night owl"). Missing days never shows a red warning; a banked rest day covers one, and the streak quietly restarts otherwise.
 
 ## Copy
 

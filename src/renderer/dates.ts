@@ -12,6 +12,11 @@ export function parseISODate(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** The Sunday that starts this week, as YYYY-MM-DD (weeks run Sunday to Saturday, like the calendar). */
+export function weekStartISO(now = new Date()): string {
+  return toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay()));
+}
+
 export function todayISO(): string {
   return toISODate(new Date());
 }
@@ -20,7 +25,7 @@ function daysBetween(fromISO: string, toISO: string): number {
   return Math.round((parseISODate(toISO).getTime() - parseISODate(fromISO).getTime()) / 86_400_000);
 }
 
-export function formatTime(hhmm: string): string {
+function formatTime(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
   const suffix = h >= 12 ? "PM" : "AM";
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${suffix}`;
@@ -30,7 +35,7 @@ export function formatShortDate(iso: string): string {
   return parseISODate(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
-export type DueStatus = "overdue" | "soon" | "later" | "done";
+type DueStatus = "overdue" | "soon" | "later" | "done";
 
 export function dueStatus(h: { dueDate: string; dueTime?: string; done: boolean }, now = new Date()): DueStatus {
   if (h.done) return "done";

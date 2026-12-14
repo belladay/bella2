@@ -4,7 +4,7 @@ import { $, cleanError, courseColor, courseLabel, el, NO_COURSE } from "./ui.js"
 import { selectCourse } from "./courses.js";
 import { homeworkRow } from "./homework.js";
 import { announcementCard } from "./announcements.js";
-import { describeDue, formatShortDate, parseISODate, toISODate, todayISO } from "./dates.js";
+import { describeDue, formatShortDate, parseISODate, toISODate, todayISO, weekStartISO } from "./dates.js";
 
 export async function loadCalendar() {
   [state.allHomework, state.recentAnnouncements] = await Promise.all([
@@ -80,7 +80,7 @@ function renderSideList(byDate: Map<string, BellaHomework[]>) {
   list.innerHTML = "";
   // Upcoming: everything still open, then what you've ticked off this week (from Sunday) at the bottom.
   // A picked day: everything due that day, done items last.
-  const weekStart = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - new Date().getDay()));
+  const weekStart = weekStartISO();
   const all = day ? byDate.get(day) ?? [] : state.allHomework;
   const open = all.filter((h) => !h.done);
   const done = all.filter((h) => h.done && (day || h.dueDate >= weekStart));

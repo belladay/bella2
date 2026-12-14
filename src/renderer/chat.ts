@@ -1,5 +1,6 @@
 // Chat panel: one conversation per course. Every question searches all the
 // course's files; the open file (if any) is a hint, and answers cite folder/file.
+import { loadTopics } from "./topics.js";
 import { chatKey, state } from "./state.js";
 import { $, el, formatAnswer, linkFiles, openCitedFile } from "./ui.js";
 import { imagePreview, selectFile } from "./files.js";
@@ -113,6 +114,8 @@ async function ask(question: string) {
   state.busy = false;
   renderChat();
   questionBox.focus();
+  // The question may have marked a topic as studied.
+  if (result.ok) void loadTopics();
 }
 
 form.addEventListener("submit", (e) => {

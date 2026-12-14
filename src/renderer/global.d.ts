@@ -148,7 +148,57 @@ interface BellaCourseDetails {
 
 type BellaContactFields = Partial<Omit<BellaContact, "id" | "fromSyllabus">>;
 
+interface BellaTopic {
+  id: string;
+  label: string;
+  title: string;
+  /** Set when a chat question matched this topic. */
+  asked?: boolean;
+  /** Your own tick or untick; wins over asked. */
+  manual?: boolean;
+}
+
+interface BellaTopics {
+  topics: BellaTopic[];
+  filledFrom?: string;
+  /** The syllabus in use, if any (only on load). */
+  syllabus?: string | null;
+}
+
+interface BellaFlashcard {
+  q: string;
+  a: string;
+  source?: string;
+}
+
+interface BellaProgress {
+  xp: number;
+  todayXp: number;
+  level: number;
+  levelInto: number;
+  levelNeed: number;
+  streak: number;
+  restDays: number;
+  doneToday: boolean;
+  week: { date: string; state: "active" | "rest" | "missed" | "open" }[];
+  badges: { id: string; name: string; how: string; earned?: string }[];
+  /** Badges reached just now (streak badges are checked on load). */
+  newBadges: string[];
+}
+
 interface BellaApi {
+  progress: {
+    load(): Promise<BellaProgress>;
+    award(kind: "card" | "round"): Promise<void>;
+  };
+  onProgress(callback: (info: { gained: number; newBadges: string[] }) => void): void;
+  flashcards(course: string, topic: string | null): Promise<{ ok: boolean; cards?: BellaFlashcard[]; error?: string }>;
+  setFocusCourse(course: string | null): Promise<void>;
+  topics: {
+    load(course: string): Promise<BellaTopics>;
+    fill(course: string): Promise<{ ok: boolean; topics?: BellaTopics; error?: string }>;
+    set(course: string, id: string, studied: boolean | null): Promise<BellaTopics>;
+  };
   details: {
     load(course: string): Promise<BellaCourseDetails>;
     fill(course: string): Promise<{ ok: boolean; details?: BellaCourseDetails; error?: string }>;

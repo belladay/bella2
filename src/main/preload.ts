@@ -58,6 +58,14 @@ const IPC = {
   showMenu: "bella:show-menu",
   confirm: "bella:confirm",
   folderSummary: "bella:folder-summary",
+  topicsLoad: "bella:topics-load",
+  topicsFill: "bella:topics-fill",
+  topicsSet: "bella:topics-set",
+  flashcards: "bella:flashcards",
+  setFocusCourse: "bella:set-focus-course",
+  progressLoad: "bella:progress-load",
+  progressAward: "bella:progress-award",
+  progressChanged: "bella:progress-changed",
   organized: "bella:organized",
 };
 
@@ -74,6 +82,9 @@ contextBridge.exposeInMainWorld("bella", {
   folderSummary: (course: string, folder: string, refresh = false) => ipcRenderer.invoke(IPC.folderSummary, course, folder, refresh),
   onOrganized: (callback: (info: { course: string; count: number; undone?: boolean }) => void) => {
     ipcRenderer.on(IPC.organized, (_e, info) => callback(info));
+  },
+  onProgress: (callback: (info: { gained: number; newBadges: string[] }) => void) => {
+    ipcRenderer.on(IPC.progressChanged, (_e, info) => callback(info));
   },
   onLibraryChanged: (callback: (course: string | null) => void) => {
     ipcRenderer.on(IPC.libraryChanged, (_e, course: string | null) => callback(course));
@@ -129,6 +140,17 @@ contextBridge.exposeInMainWorld("bella", {
     add: (course: string, input: unknown) => ipcRenderer.invoke(IPC.annAdd, course, input),
     setPinned: (course: string, id: string, pinned: boolean) => ipcRenderer.invoke(IPC.annPin, course, id, pinned),
     remove: (course: string, id: string) => ipcRenderer.invoke(IPC.annDelete, course, id),
+  },
+  flashcards: (course: string, topic: string | null) => ipcRenderer.invoke(IPC.flashcards, course, topic),
+  setFocusCourse: (course: string | null) => ipcRenderer.invoke(IPC.setFocusCourse, course),
+  progress: {
+    load: () => ipcRenderer.invoke(IPC.progressLoad),
+    award: (kind: "card" | "round") => ipcRenderer.invoke(IPC.progressAward, kind),
+  },
+  topics: {
+    load: (course: string) => ipcRenderer.invoke(IPC.topicsLoad, course),
+    fill: (course: string) => ipcRenderer.invoke(IPC.topicsFill, course),
+    set: (course: string, id: string, studied: boolean | null) => ipcRenderer.invoke(IPC.topicsSet, course, id, studied),
   },
   homework: {
     list: (course: string) => ipcRenderer.invoke(IPC.homeworkList, course),

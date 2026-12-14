@@ -1,16 +1,8 @@
 // Overview page: one card per course.
 import { state } from "./state.js";
-import { $, courseColor, el, pct } from "./ui.js";
+import { $, courseColor, el, formatDuration, pct } from "./ui.js";
 import { selectCourse } from "./courses.js";
 import { describeDue, formatShortDate, parseISODate } from "./dates.js";
-
-function formatDuration(seconds: number): string {
-  const mins = Math.round(seconds / 60);
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `${h}h ${m}m` : `${h}h`;
-}
 
 export async function loadOverview() {
   const data = await window.bella.overview();

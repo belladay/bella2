@@ -9,3 +9,6 @@ dist/
 
 # Built installers (npm run dist)
 release/
+
+# Preview screenshots from development sessions
+Claude outputs/

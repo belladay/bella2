@@ -1,4 +1,6 @@
 // Course list in the sidebar, selecting a course, and the new-course form.
+import { loadCourseBanner } from "./courseBanner.js";
+import { loadTopics } from "./topics.js";
 import { type Tab, state } from "./state.js";
 import { $, cleanError, courseColor, el, toast } from "./ui.js";
 import { showTab, showView } from "./views.js";
@@ -150,13 +152,15 @@ export async function selectCourse(course: string, tab: Tab = state.tab) {
   state.file = null;
   state.syllabus = undefined;
   state.openAssessment = null;
+  state.grades = null;
+  state.topics = null;
   closeDetails();
   hideSuggestions();
   hideGradeImport();
   showView("course");
   showTab(tab);
   renderChat();
-  await Promise.all([loadCourseInfo(), loadHomework(), loadAnnouncements(), loadGrades(), loadCourseChat()]);
+  await Promise.all([loadCourseBanner(), loadCourseInfo(), loadHomework(), loadAnnouncements(), loadGrades(), loadTopics(), loadCourseChat()]);
   await loadFiles();
 }
 

@@ -1,7 +1,9 @@
 // Homework tab: list, add, tick off, edit, delete. homeworkRow is also used by the calendar.
 import { state } from "./state.js";
+import { renderCourseBanner } from "./courseBanner.js";
 import { $, cleanError, confirmDelete, courseColor, courseLabel, el } from "./ui.js";
 import { loadCalendar } from "./calendar.js";
+import { loadToday } from "./today.js";
 import { openAssignment } from "./assignment.js";
 import { describeDue, dueStatus, toISODate } from "./dates.js";
 
@@ -134,6 +136,7 @@ function homeworkEditor(h: BellaHomework, course: string) {
 }
 
 function renderHomework() {
+  renderCourseBanner();
   hwList.innerHTML = "";
   const open = state.homework.filter((h) => !h.done);
   const done = state.homework.filter((h) => h.done);
@@ -175,6 +178,7 @@ export async function loadHomework() {
 
 export async function refreshAfterHomeworkChange() {
   if (state.view === "calendar") await loadCalendar();
+  else if (state.view === "today") await loadToday();
   else await loadHomework();
 }
 

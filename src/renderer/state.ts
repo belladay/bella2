@@ -5,8 +5,8 @@ interface ChatMessage {
   text: string;
 }
 
-export type View = "course" | "calendar" | "overview" | "settings" | "contacts" | "assignment" | "summary";
-export type Tab = "files" | "homework" | "grades" | "announcements";
+export type View = "today" | "focus" | "course" | "calendar" | "overview" | "settings" | "contacts" | "assignment" | "summary";
+export type Tab = "files" | "topics" | "homework" | "grades" | "announcements";
 
 export const state = {
   view: "course" as View,
@@ -20,6 +20,7 @@ export const state = {
   homework: [] as BellaHomework[],
   allHomework: [] as BellaHomework[],
   announcements: [] as BellaAnnouncement[],
+  topics: null as BellaTopics | null,
   recentAnnouncements: [] as BellaAnnouncement[],
   syllabus: undefined as string | undefined,
   /** True when Bella guessed the syllabus from file names (you can change it). */

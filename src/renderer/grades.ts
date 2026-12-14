@@ -1,5 +1,6 @@
 // Grades tab: summary, target, assessment list and editor.
 import { state } from "./state.js";
+import { renderCourseBanner } from "./courseBanner.js";
 import { $, cleanError, confirmDelete, el, pct, toast } from "./ui.js";
 import { tip } from "./tips.js";
 
@@ -175,6 +176,7 @@ function assessmentEditor(a: BellaAssessment, course: string) {
 }
 
 function renderGrades() {
+  renderCourseBanner();
   renderGradeSummary();
   const list = $("grade-list");
   list.innerHTML = "";
